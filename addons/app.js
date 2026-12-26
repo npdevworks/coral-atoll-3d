@@ -1,7 +1,7 @@
 // addons/app.js 
 // Realtime 2-Person Private Chat (Vanilla JS + Firebase v10 ES Modules via CDN)
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=50";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=51";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
@@ -1226,7 +1226,7 @@ function setQuotaBarVisual(barEl, remainingPct) {
   else barEl.classList.add("level-ok");
 }
 
-function renderQuotaCard(statusOverride = "") {
+function renderQuotaCard(statusOverride = "", errorDetail = "") {
   if (!els.quotaCard) return;
   const q = state.quotaInfo;
   const todayKey = getPacificDayKey();
@@ -1252,7 +1252,13 @@ function renderQuotaCard(statusOverride = "") {
     setQuotaBarVisual(els.quotaReadsBar, 0);
     setQuotaBarVisual(els.quotaWritesBar, 0);
     if (els.quotaStatusNote) {
-      els.quotaStatusNote.textContent = statusOverride === "loading" ? t("quotaLoading") : t("quotaStatusUnavailable");
+      if (statusOverride === "loading") {
+        els.quotaStatusNote.textContent = t("quotaLoading");
+      } else if (errorDetail) {
+        els.quotaStatusNote.textContent = `${t("quotaStatusUnavailable")} (${errorDetail})`;
+      } else {
+        els.quotaStatusNote.textContent = t("quotaStatusUnavailable");
+      }
     }
     return;
   }
@@ -1354,7 +1360,10 @@ async function refreshFirebaseQuota(force = false) {
     });
     const data = res ? await res.json().catch(() => null) : null;
     if (!res || !res.ok || !data || data.ok !== true || !data.reads || !data.writes) {
-      renderQuotaCard("unavailable");
+      const detail = data && data.error
+        ? `HTTP ${res ? res.status : 0}: ${String(data.error).slice(0, 140)}`
+        : (res ? `HTTP ${res.status}` : "Network error");
+      renderQuotaCard("unavailable", detail);
       return null;
     }
 
@@ -1378,8 +1387,8 @@ async function refreshFirebaseQuota(force = false) {
     safeLocalSet(QUOTA_STATE_KEY, JSON.stringify(snapshot));
     applyAutoEcoState(ecoActive, true);
     return snapshot;
-  } catch {
-    renderQuotaCard("unavailable");
+  } catch (err) {
+    renderQuotaCard("unavailable", err && err.message ? String(err.message).slice(0, 120) : "Fetch failed");
     return null;
   } finally {
     state.quotaFetchInFlight = false;
