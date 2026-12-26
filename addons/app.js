@@ -1,7 +1,7 @@
 // addons/app.js 
 // Realtime 2-Person Private Chat (Vanilla JS + Firebase v10 ES Modules via CDN)
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=45";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=46";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
@@ -2621,7 +2621,6 @@ function renderAllMessages() {
   }
 
   const desiredNodes = [];
-  const desiredKeys = new Set();
   let lastDayKey = null;
 
   for (const msg of messages) {
@@ -2633,7 +2632,6 @@ function renderAllMessages() {
         lastDayKey = dayKey;
         const sepKey = `day:${dayKey}`;
         const sepSig = `${dayKey}|${state.lang}`;
-        desiredKeys.add(sepKey);
         const existingSep = existingByKey.get(sepKey);
         if (existingSep && existingSep.dataset.renderSig === sepSig) {
           desiredNodes.push(existingSep);
@@ -2653,7 +2651,6 @@ function renderAllMessages() {
 
     const msgKey = `msg:${msg.id}`;
     const msgSig = getMessageRenderSig(msg, serverDate);
-    desiredKeys.add(msgKey);
     const existingRow = existingByKey.get(msgKey);
     const keepPlayingAudio = Boolean(existingRow && state.activeAudioMsgId === msg.id && !msg.deleted);
     if (existingRow && (existingRow.dataset.renderSig === msgSig || keepPlayingAudio)) {
@@ -2669,7 +2666,6 @@ function renderAllMessages() {
   for (const fm of state.failedMessages) {
     const failKey = `fail:${fm.tempId}`;
     const failSig = `${fm.text || ""}|${state.lang}`;
-    desiredKeys.add(failKey);
     const existingFail = existingByKey.get(failKey);
     if (existingFail && existingFail.dataset.renderSig === failSig) {
       desiredNodes.push(existingFail);
@@ -2681,10 +2677,11 @@ function renderAllMessages() {
     }
   }
 
-  // 1) Remove stale nodes no longer in the timeline
+  // 1) Remove any stale or replaced DOM nodes (match by exact Element identity so updated rows never duplicate)
+  const desiredNodeSet = new Set(desiredNodes);
   for (let i = els.messagesList.children.length - 1; i >= 0; i--) {
     const ch = els.messagesList.children[i];
-    if (!ch.dataset || !desiredKeys.has(ch.dataset.nodeKey)) {
+    if (!desiredNodeSet.has(ch)) {
       ch.remove();
     }
   }

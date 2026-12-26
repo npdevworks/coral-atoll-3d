@@ -9145,7 +9145,7 @@
     function openSecretChat() {
       const captain = getCaptainName();
       let gLang = "en"; try { const sl = localStorage.getItem("coral_atoll_lang_v1"); if (sl === "th" || sl === "en") gLang = sl; } catch (_) {}
-      const query = "?v=45&lang=" + gLang + (captain ? "&captain=" + encodeURIComponent(captain) : "");
+      const query = "?v=46&lang=" + gLang + (captain ? "&captain=" + encodeURIComponent(captain) : "");
       const targetUrl = CHAT_PATH + query;
 
       if (!overlay) {
@@ -9348,7 +9348,7 @@
   })();
 </script>
 
-<script type="module" src="./addons/notify-badge.js?v=45"></script>
+<script type="module" src="./addons/notify-badge.js?v=46"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
