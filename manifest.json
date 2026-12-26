@@ -1,0 +1,24 @@
+{
+  "name": "Coral Atoll 3D",
+  "short_name": "Coral Atoll 3D",
+  "description": "Open World 3D Tropical Fishing Adventure",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#081822",
+  "theme_color": "#081822",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,614 @@
+<!DOCTYPE html> 
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>App Data Reset</title>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+  <link rel="modulepreload" href="./config.js?v=45" />
+  <link rel="modulepreload" href="./app.js?v=45" />
+  <link rel="stylesheet" href="./style.css?v=45" />
+  <style>
+    html.session-fast-open #view-auth { display: none !important; }
+    html.session-fast-open #view-chat.hidden { display: flex !important; }
+    .pref-section-title { font-size: 12px; font-weight: 700; opacity: 0.72; margin: 12px 0 6px; letter-spacing: 0.3px; }
+    .pref-row-stack { align-items: flex-start !important; gap: 10px; padding: 8px 0; }
+    .pref-text-col { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+    .pref-note { font-size: 11px; line-height: 1.35; opacity: 0.68; font-weight: 400; }
+  </style>
+  <script>
+    (function () {
+      try {
+        var lastMs = Number(localStorage.getItem("ca_render_sync_ms") || "0");
+        var ttlMs = 2 * 60 * 60 * 1000;
+        if (lastMs && !isNaN(lastMs) && (Date.now() - lastMs) <= ttlMs) {
+          document.documentElement.classList.add("session-fast-open");
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <!-- ==================== VIEW 1: DECOY DELETE APP DATA / SECRET USERNAME ==================== -->
+  <section id="view-auth" class="view">
+    <header class="top-bar">
+      <button id="auth-back-btn" class="icon-btn minimal-icon" type="button" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="brand-title" data-i18n="deleteSubtitle">การล้างข้อมูลถาวร (App Data Reset)</div>
+      <button class="lang-btn" type="button">TH</button>
+    </header>
+
+    <main class="center-wrap">
+      <div class="card decoy-card">
+        <div id="config-warning" class="alert-box hidden"></div>
+
+        <div class="decoy-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#f87171" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+        </div>
+        <h1 class="decoy-title" data-i18n="deleteTitle">ลบข้อมูลแอปทั้งหมด</h1>
+        <p class="decoy-warning" data-i18n="deleteWarning">
+          การดำเนินการนี้จะลบข้อมูลเซฟเกม โปรไฟล์ และแคชทั้งหมดในเครื่องอย่างถาวรและไม่สามารถกู้คืนได้ กรุณาพิมพ์คำว่า DELETE ด้านล่างเพื่อยืนยัน
+        </p>
+
+        <form id="auth-form" class="form-stack" novalidate>
+          <label class="field">
+            <span data-i18n="labelDeleteConfirm">พิมพ์คำว่า DELETE เพื่อยืนยัน</span>
+            <input
+              id="auth-delete-input"
+              type="text"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+              data-form-type="other"
+              data-i18n-placeholder="phDeleteConfirm"
+              placeholder="DELETE"
+              required
+            />
+          </label>
+
+          <div id="auth-error" class="error-box hidden" role="alert"></div>
+
+          <button id="auth-submit-btn" class="btn btn-danger" type="submit">
+            <span class="btn-label" data-i18n="btnDeleteConfirm">ยืนยันการลบข้อมูล</span>
+            <span class="spinner hidden"></span>
+          </button>
+
+          <button id="auth-cancel-btn" class="btn btn-ghost" type="button" data-i18n="btnDeleteCancel">
+            ยกเลิกและกลับสู่เกม
+          </button>
+        </form>
+      </div>
+    </main>
+  </section>
+
+  <!-- ==================== VIEW 1.5: DECOY DIAGNOSTICS SCREEN ==================== -->
+  <section id="view-decoy" class="view hidden">
+    <header class="top-bar">
+      <button id="decoy-back-btn" class="icon-btn minimal-icon" type="button" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="brand-title" data-i18n="decoyDiagTitle">Coral Atoll 3D — Diagnostics</div>
+      <button class="lang-btn" type="button">TH</button>
+    </header>
+
+    <main class="center-wrap">
+      <div class="card decoy-diag-card">
+        <div class="decoy-diag-badge">ENGINE v1.28 • LOCAL STORAGE</div>
+        <h2 class="decoy-diag-heading" data-i18n="decoyDiagHeading">สถานะแคชและข้อมูลเกมในเครื่อง</h2>
+        <p class="card-desc" data-i18n="decoyDiagSub">ตรวจสอบไฟล์โมเดล 3D, เสียงสังเคราะห์ และเซฟโปรไฟล์ท้องถิ่น</p>
+
+        <div class="decoy-diag-list">
+          <div class="decoy-diag-row">
+            <span data-i18n="decoyRowEngine">WebGL / Three.js Engine</span>
+            <span class="decoy-diag-ok">OK (r128)</span>
+          </div>
+          <div class="decoy-diag-row">
+            <span data-i18n="decoyRowModels">3D Species Models Cache</span>
+            <span class="decoy-diag-ok">20 / 20</span>
+          </div>
+          <div class="decoy-diag-row">
+            <span data-i18n="decoyRowBiomes">Biome Shaders &amp; Audio</span>
+            <span class="decoy-diag-ok">READY</span>
+          </div>
+          <div class="decoy-diag-row">
+            <span data-i18n="decoyRowSave">Local Save Profiles</span>
+            <span class="decoy-diag-ok">SYNCED</span>
+          </div>
+        </div>
+
+        <div id="decoy-diag-status" class="decoy-diag-status hidden"></div>
+
+        <div class="form-stack">
+          <button id="decoy-verify-btn" class="btn btn-secondary" type="button">
+            <span class="btn-label" data-i18n="decoyBtnVerify">ตรวจสอบความสมบูรณ์ของแคช</span>
+            <span class="spinner hidden"></span>
+          </button>
+          <button id="decoy-exit-btn" class="btn btn-primary" type="button" data-i18n="btnDeleteCancel">
+            ยกเลิกและกลับสู่เกม
+          </button>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ==================== VIEW 2: REALTIME CHAT ==================== -->
+  <section id="view-chat" class="view chat-layout hidden">
+    <header class="chat-header">
+      <button id="chat-back-btn" class="icon-btn minimal-icon" type="button" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+
+      <div class="partner-info">
+        <div class="avatar-wrap">
+          <img id="partner-avatar" class="avatar hidden" alt="Partner" />
+          <div id="partner-avatar-fallback" class="avatar-fallback">?</div>
+          <span id="partner-status-dot" class="status-dot offline"></span>
+        </div>
+        <div class="partner-meta">
+          <div id="partner-name" class="partner-name">...</div>
+          <div id="partner-sub" class="partner-sub" data-i18n="waitingPartner">รอคู่สนทนาเข้าร่วมห้อง</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="camo-mode-btn" class="icon-btn minimal-icon" type="button" aria-label="Camouflage Mode" title="Code Mode">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="4 17 10 11 4 5"/>
+            <line x1="12" y1="19" x2="20" y2="19"/>
+          </svg>
+        </button>
+        <button id="camo-run-btn" class="camo-run-btn" type="button" aria-label="Run Game" title="Run Game">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span>Run</span>
+        </button>
+        <button id="silent-alert-btn" class="icon-btn minimal-icon" type="button" aria-label="Silent Alert / DND" title="Silent Mode">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            <path d="M18.63 13A17.89 17.89 0 0 1 18 8"/>
+            <path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/>
+            <path d="M18 8a6 6 0 0 0-9.33-5"/>
+            <line x1="1" y1="1" x2="23" y2="23"/>
+          </svg>
+        </button>
+        <button id="open-search-btn" class="icon-btn minimal-icon" type="button" aria-label="Search">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"/>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"/>
+          </svg>
+        </button>
+        <button id="quick-lock-btn" class="icon-btn minimal-icon" type="button" aria-label="Lock">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="11" width="16" height="10" rx="2"/>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+          </svg>
+        </button>
+        <button id="open-profile-btn" class="icon-btn minimal-icon" type="button" aria-label="Profile">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M4.5 20c0-3.8 3.3-6 7.5-6s7.5 2.2 7.5 6"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="connection-banner" class="connection-banner hidden" data-i18n="reconnecting">กำลังเชื่อมต่อใหม่...</div>
+    <div id="silent-alert-banner" class="silent-alert-banner hidden">
+      <span id="silent-alert-text" class="silent-alert-text"></span>
+      <button id="silent-alert-off-btn" class="silent-alert-off-btn hidden" type="button" data-i18n="btnTurnOffSilent">ปลดโหมดเงียบ</button>
+    </div>
+
+    <div id="camo-terminal-bar" class="camo-terminal-bar" aria-live="off">
+      <span class="camo-term-prefix">[tsc]</span>
+      <span id="camo-terminal-output" class="camo-term-out">0 errors • watching src/engine</span>
+    </div>
+
+    <div id="pinned-bar" class="pinned-bar hidden">
+      <button id="pinned-jump-btn" class="pinned-jump-btn" type="button">
+        <span class="pinned-icon" aria-hidden="true">📌</span>
+        <span class="pinned-body">
+          <span class="pinned-label" data-i18n="pinnedLabel">ข้อความที่ปักหมุด</span>
+          <span id="pinned-snippet" class="pinned-snippet"></span>
+        </span>
+      </button>
+      <button id="unpin-btn" class="icon-btn-sm minimal-icon" type="button" aria-label="Unpin">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <main id="timeline" class="timeline">
+      <div id="load-more-wrap" class="load-more-wrap hidden">
+        <button id="load-more-btn" class="load-more-btn" type="button" data-i18n="loadOlder">โหลดข้อความเก่าเพิ่มเติม</button>
+      </div>
+
+      <div id="empty-state" class="empty-state hidden">
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+          </svg>
+        </div>
+        <h2 data-i18n="emptyRoomTitle">เริ่มบทสนทนาส่วนตัว</h2>
+        <p data-i18n="emptyRoomSub">พิมพ์ข้อความแรกเพื่อเริ่มแชตได้เลย</p>
+      </div>
+
+      <div id="messages-list" class="messages-list"></div>
+
+      <div id="typing-indicator" class="typing-bubble hidden">
+        <span class="typing-dots"><i></i><i></i><i></i></span>
+        <span class="typing-text" data-i18n="typing">กำลังพิมพ์...</span>
+      </div>
+    </main>
+
+    <button id="new-msg-btn" class="floating-new-btn hidden" type="button">
+      <span data-i18n="newMessages">ข้อความใหม่ ↓</span>
+      <span id="new-msg-badge" class="badge hidden">0</span>
+    </button>
+
+    <!-- Context Bars (Reply / Edit / Pending Attachment) -->
+    <div id="context-bar-reply" class="context-bar hidden">
+      <div class="context-bar-body">
+        <div id="reply-bar-title" class="context-title"></div>
+        <div id="reply-bar-snippet" class="context-snippet"></div>
+      </div>
+      <button id="cancel-reply-btn" class="icon-btn-sm minimal-icon" type="button" aria-label="Cancel reply">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div id="context-bar-edit" class="context-bar hidden">
+      <div class="context-bar-body">
+        <div class="context-title" data-i18n="editingMessage">กำลังแก้ไขข้อความ</div>
+        <div id="edit-bar-snippet" class="context-snippet"></div>
+      </div>
+      <button id="cancel-edit-btn" class="icon-btn-sm minimal-icon" type="button" aria-label="Cancel edit">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div id="context-bar-attach" class="context-bar hidden">
+      <img id="attach-preview-img" class="attach-thumb hidden" alt="Preview" />
+      <div id="attach-file-icon" class="attach-file-icon hidden">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      </div>
+      <div class="context-bar-body">
+        <div id="attach-preview-name" class="context-title"></div>
+        <div id="attach-preview-size" class="context-snippet tabular"></div>
+      </div>
+      <button id="cancel-attach-btn" class="icon-btn-sm minimal-icon" type="button" aria-label="Cancel attachment">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <!-- Quick Emoji Picker Strip -->
+    <div id="quick-emoji-bar" class="quick-emoji-bar hidden"></div>
+
+    <!-- Minimalist Composer -->
+    <footer class="composer">
+      <div id="composer-normal" class="composer-row">
+        <input id="file-input" type="file" accept="image/*,.pdf,.txt,.zip" class="hidden" />
+
+        <!-- + (Unified Attach: Photo Library / Take Photo / Files) -->
+        <button id="attach-file-btn" class="composer-icon-btn" type="button" aria-label="Attach photo or file">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+
+        <!-- Pill Input + Inline Smiley -->
+        <div class="input-pill">
+          <textarea
+            id="msg-input"
+            class="msg-input"
+            rows="1"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            data-form-type="other"
+            enterkeyhint="send"
+            data-i18n-placeholder="phMessage"
+            placeholder="Aa"
+          ></textarea>
+          <button id="quick-emoji-btn" class="pill-emoji-btn" type="button" aria-label="Emoji">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9.5"/>
+              <path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/>
+              <circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/>
+              <circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Microphone (shown when empty) -->
+        <button id="voice-start-btn" class="composer-icon-btn" type="button" aria-label="Record voice">
+          <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2.5" width="6" height="11" rx="3"/>
+            <path d="M5 10.5a7 7 0 0 0 14 0"/>
+            <line x1="12" y1="17.5" x2="12" y2="21.5"/>
+            <line x1="9" y1="21.5" x2="15" y2="21.5"/>
+          </svg>
+        </button>
+
+        <!-- Send (shown when typing or attaching) -->
+        <button id="send-btn" class="send-btn hidden" type="button" aria-label="Send">
+          <span class="send-icon">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"/>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </span>
+          <span class="spinner hidden"></span>
+        </button>
+      </div>
+
+      <div id="composer-recording" class="composer-row recording-row hidden">
+        <button id="voice-cancel-btn" class="composer-icon-btn danger" type="button" aria-label="Cancel recording">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            <path d="M10 11v6"/>
+            <path d="M14 11v6"/>
+            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+          </svg>
+        </button>
+        <div class="rec-indicator">
+          <span class="rec-dot"></span>
+          <span id="rec-timer" class="tabular">00:00</span>
+        </div>
+        <button id="voice-send-btn" class="send-btn" type="button" aria-label="Send voice">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ==================== MODALS & POPOVERS ==================== -->
+  <div id="profile-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 data-i18n="profileTitle">โปรไฟล์ของฉัน</h3>
+        <button id="close-profile-btn" class="icon-btn-sm minimal-icon" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <form id="profile-form" class="form-stack">
+        <div class="avatar-editor">
+          <div class="avatar-wrap lg">
+            <img id="my-avatar-preview" class="avatar hidden" alt="My avatar" />
+            <div id="my-avatar-fallback" class="avatar-fallback">U</div>
+          </div>
+          <input id="avatar-input" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+          <button id="change-avatar-btn" class="btn btn-secondary btn-sm" type="button" data-i18n="btnChangeAvatar">เปลี่ยนรูปโปรไฟล์</button>
+        </div>
+
+        <label class="field">
+          <span data-i18n="labelNickname">ชื่อเล่น</span>
+          <input id="profile-name-input" type="text" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required />
+        </label>
+
+        <label class="field">
+          <span data-i18n="labelStatus">สถานะสั้นๆ</span>
+          <input id="profile-status-input" type="text" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-i18n-placeholder="phStatus" placeholder="เช่น กำลังตกปลาอยู่" />
+        </label>
+
+        <button id="save-profile-btn" class="btn btn-primary" type="submit">
+          <span class="btn-label" data-i18n="btnSaveProfile">บันทึกโปรไฟล์</span>
+          <span class="spinner hidden"></span>
+        </button>
+
+        <div class="pref-section-title" data-i18n="prefAutoSaveTitle">⚙️ ตั้งค่าทั่วไป (บันทึกอัตโนมัติ)</div>
+        <div class="pref-group">
+          <label class="pref-row pref-row-stack">
+            <span class="pref-text-col">
+              <span data-i18n="labelSound">เสียงแจ้งเตือนข้อความเข้า</span>
+              <small class="pref-note" data-i18n="soundNote">เปิด (ค่าเริ่มต้น): เล่นเสียงติ๊งเบาๆ เมื่อมีข้อความเข้าขณะเปิดหน้าแชต</small>
+            </span>
+            <input id="pref-sound-toggle" type="checkbox" class="pref-switch" />
+          </label>
+          <label class="pref-row pref-row-stack">
+            <span class="pref-text-col">
+              <span data-i18n="labelHaptics">การสั่นแจ้งเตือน</span>
+              <small class="pref-note" data-i18n="hapticsNote">เปิด (ค่าเริ่มต้น): สั่นเบาๆ เมื่อมีข้อความเข้าหรือกดค้างข้อความ</small>
+            </span>
+            <input id="pref-haptics-toggle" type="checkbox" class="pref-switch" />
+          </label>
+          <label class="pref-row pref-row-stack">
+            <span class="pref-text-col">
+              <span data-i18n="labelPushNotify">แจ้งเตือนเมื่อปิดแอป</span>
+              <small class="pref-note" data-i18n="pushNotifyNote">ส่งแจ้งเตือนพรางแบบกิจกรรมเกมเมื่อปิดแอป (iPhone ต้องเพิ่มลงหน้าจอโฮมก่อน)</small>
+              <small id="pref-push-status" class="pref-status-hint hidden"></small>
+            </span>
+            <input id="pref-push-toggle" type="checkbox" class="pref-switch" />
+          </label>
+          <label class="pref-row pref-row-stack">
+            <span class="pref-text-col">
+              <span data-i18n="labelAppBadge">จุดแจ้งเตือนบนไอคอนแอปหน้าจอโฮม</span>
+              <small class="pref-note" data-i18n="appBadgeNote">ปิด (แนะนำเพื่อพรางตัว): หากเปิด จะแสดงจุดแจ้งเตือนบนไอคอนแอปเมื่อมีข้อความเข้า</small>
+            </span>
+            <input id="pref-app-badge-toggle" type="checkbox" class="pref-switch" />
+          </label>
+          <label class="pref-row pref-row-stack">
+            <span class="pref-text-col">
+              <span data-i18n="labelAutoHideExit">สลับกลับหน้าเกมอัตโนมัติเมื่อออกแอป</span>
+              <small class="pref-note" data-i18n="autoHideExitNote">เปิด (ค่าเริ่มต้น): ปัดออกแอปจะซ่อนแชตกลับหน้าเกม • ปิด: ค้างหน้าแชตไว้ กลับเข้ามาตอบได้ทันที</small>
+            </span>
+            <input id="pref-autohide-toggle" type="checkbox" class="pref-switch" />
+          </label>
+          <label class="pref-row pref-row-stack">
+            <span class="pref-text-col">
+              <span data-i18n="labelSleepGuard">กันเผลอหลับช่วงกลางคืน (22:00–06:00)</span>
+              <small class="pref-note" data-i18n="sleepGuardNote">เปิด (ค่าเริ่มต้น): หากเปิดแชตค้างไว้ไม่แตะจอ 3 นาที จะถามยืนยัน 20 วิ ถ้าไม่ตอบจะกลับหน้าเกมทันที</small>
+            </span>
+            <input id="pref-sleepguard-toggle" type="checkbox" class="pref-switch" />
+          </label>
+          <div class="pref-row pref-row-stack">
+            <span class="pref-text-col">
+              <span data-i18n="labelLanguage">ภาษา (Language)</span>
+              <small class="pref-note" data-i18n="languageNote">สลับภาษาเมนูและข้อความแจ้งเตือนระหว่างไทย / อังกฤษ</small>
+            </span>
+            <button class="lang-btn" type="button">TH</button>
+          </div>
+        </div>
+
+        <div class="pref-section-title" data-i18n="featSectionTitle">⚡ จัดการโควตาและฟีเจอร์เรียลไทม์</div>
+        <div class="pref-group">
+          <label class="pref-row pref-row-stack">
+            <span class="pref-text-col">
+              <span data-i18n="featTyping">สถานะ "กำลังพิมพ์..."</span>
+              <small class="pref-note" data-i18n="featTypingNote">ปิด (แนะนำ): ประหยัด Write/Read มากที่สุด ฝั่งตรงข้ามแค่ไม่เห็นว่ากำลังพิมพ์</small>
+            </span>
+            <input id="pref-feat-typing" type="checkbox" class="pref-switch" />
+          </label>
+
+          <label class="pref-row pref-row-stack">
+            <span class="pref-text-col">
+              <span data-i18n="featHeartbeat">อัปเดตออนไลน์ต่อเนื่อง (Heartbeat)</span>
+              <small class="pref-note" data-i18n="featHeartbeatNote">ปิด (แนะนำ): อัปเดตสถานะเฉพาะตอนเข้า-ออกแชต ประหยัด Write เบื้องหลัง</small>
+            </span>
+            <input id="pref-feat-heartbeat" type="checkbox" class="pref-switch" />
+          </label>
+
+          <label class="pref-row pref-row-stack">
+            <span class="pref-text-col">
+              <span data-i18n="featReadReceipts">ส่งสถานะ "อ่านแล้ว" (Read Receipt)</span>
+              <small class="pref-note" data-i18n="featReadReceiptsNote">เปิด (ค่าเริ่มต้น): แสดงว่าอ่านข้อความแล้ว หากปิดจะช่วยลด Write เวลาอ่านหลายข้อความ</small>
+            </span>
+            <input id="pref-feat-read" type="checkbox" class="pref-switch" />
+          </label>
+
+          <label class="pref-row pref-row-stack">
+            <span class="pref-text-col">
+              <span data-i18n="featRealtimePin">ซิงก์ข้อความปักหมุดแบบเรียลไทม์</span>
+              <small class="pref-note" data-i18n="featRealtimePinNote">ปิด (แนะนำ): โหลดปักหมุดครั้งเดียวตอนเข้าห้อง ช่วยลด Listener ลง 1 ตัว</small>
+            </span>
+            <input id="pref-feat-pin" type="checkbox" class="pref-switch" />
+          </label>
+
+          <label class="pref-row pref-row-stack">
+            <span class="pref-text-col">
+              <span data-i18n="featGameBadge">ไอคอนสีเขียวแจ้งข้อความใหม่หน้าเกม</span>
+              <small class="pref-note" data-i18n="featGameBadgeNote">เปิด (ค่าเริ่มต้น): เช็กข้อความล่าสุด 1 ข้อความตอนเล่นเกม ปิดได้ถ้าต้องการประหยัดสุดๆ</small>
+            </span>
+            <input id="pref-feat-badge" type="checkbox" class="pref-switch" />
+          </label>
+
+          <label class="pref-row pref-row-stack">
+            <span class="pref-text-col">
+              <span data-i18n="featGamePresence">แสดงสถานะ "อยู่ในเกม" ให้คู่สนทนาเห็น</span>
+              <small class="pref-note" data-i18n="featGamePresenceNote">ปิด (แนะนำ): ไม่ต้องยิง Write ระหว่างเล่นเกม ลดการทำงานเบื้องหลัง</small>
+            </span>
+            <input id="pref-feat-game-presence" type="checkbox" class="pref-switch" />
+          </label>
+        </div>
+
+        <div class="modal-footer-actions single">
+          <button id="chat-logout-btn" class="text-btn danger" type="button" data-i18n="btnLogout">ออกจากระบบ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="lightbox-modal" class="modal-overlay lightbox hidden" role="dialog" aria-modal="true">
+    <div class="lightbox-bar">
+      <a id="lightbox-download" class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" download data-i18n="btnDownload">ดาวน์โหลด</a>
+      <button id="lightbox-close" class="icon-btn minimal-icon" type="button" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <img id="lightbox-img" class="lightbox-img" alt="Image preview" />
+  </div>
+
+  <div id="confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <h3 data-i18n="confirmUnsendTitle">ยกเลิกข้อความนี้?</h3>
+      <p id="confirm-desc" class="card-desc"></p>
+      <div class="confirm-actions">
+        <button id="confirm-cancel-btn" class="btn btn-ghost" type="button" data-i18n="btnCancel">ยกเลิก</button>
+        <button id="confirm-ok-btn" class="btn btn-danger" type="button" data-i18n="btnConfirmDelete">ลบข้อความ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Night Sleep-Guard Modal (22:00–06:00) -->
+  <div id="sleep-guard-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <h3 data-i18n="sleepModalTitle">ยังอยู่ไหม?</h3>
+      <p id="sleep-guard-desc" class="card-desc"></p>
+      <div class="form-stack" style="margin-top: 12px;">
+        <button id="sleep-awake-btn" class="btn btn-primary" type="button" data-i18n="btnStillAwake">ยังไม่หลับ (อยู่ต่อ)</button>
+        <button id="sleep-snooze-btn" class="btn btn-ghost" type="button" data-i18n="btnSleepSnooze">ปิดเตือนคืนนี้ (ถึง 06:00)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Camo Exit Auth Modal (Disguised as Developer API Key Verification) -->
+  <div id="camo-unlock-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm camo-api-card">
+      <div class="camo-api-badge">ENV • API_AUTH</div>
+      <h3>API Access Token</h3>
+      <p class="card-desc">Enter your workspace API_KEY to exit headless code view and attach UI inspector.</p>
+      <form id="camo-unlock-form" class="form-stack" novalidate>
+        <label class="field">
+          <span>API_KEY</span>
+          <input
+            id="camo-unlock-input"
+            type="password"
+            autocomplete="new-password"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            data-form-type="other"
+            placeholder="sk_live_••••••••"
+            required
+          />
+        </label>
+        <div id="camo-unlock-error" class="app-error-box hidden" role="alert"></div>
+        <div class="confirm-actions">
+          <button id="camo-unlock-cancel-btn" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+          <button id="camo-unlock-submit-btn" class="btn btn-primary btn-sm" type="submit">Authenticate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Search & Media Gallery Modal -->
+  <div id="search-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-search">
+      <div class="modal-header">
+        <h3 data-i18n="searchModalTitle">ค้นหาและคลังสื่อ</h3>
+        <button id="close-search-btn" class="icon-btn-sm minimal-icon" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="search-tabs">
+        <button id="tab-search-btn" class="search-tab active" type="button" data-i18n="tabSearch">ค้นหาข้อความ</button>
+        <button id="tab-media-btn" class="search-tab" type="button" data-i18n="tabMedia">รูปและไฟล์</button>
+      </div>
+      <div id="panel-search" class="search-panel">
+        <input id="search-input" class="search-input" type="search" data-i18n-placeholder="phSearch" placeholder="พิมพ์คำค้นหา..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+        <div id="search-results" class="search-results"></div>
+      </div>
+      <div id="panel-media" class="search-panel hidden">
+        <div id="media-gallery" class="media-gallery"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="receipt-popover" class="floating-popover receipt-popover hidden"></div>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="./app.js?v=45"></script>
+</body>
+</html>
