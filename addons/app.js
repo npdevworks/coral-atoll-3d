@@ -1,7 +1,7 @@
 // addons/app.js 
 // Realtime 2-Person Private Chat (Vanilla JS + Firebase v10 ES Modules via CDN)
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=49";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=50";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
@@ -99,12 +99,22 @@ const I18N = {
     btnSleepSnooze: "ปิดเตือนคืนนี้ (ถึง 06:00)",
     sleepSnoozedToast: "ปิดเช็กเผลอหลับจนถึง 06:00 น. แล้ว (คืนพรุ่งนี้เปิดอัตโนมัติ)",
     featSectionTitle: "⚡ จัดการโควตาและฟีเจอร์เรียลไทม์",
+    quotaCardTitle: "📊 โควตา Firebase คงเหลือวันนี้",
+    quotaReadsLabel: "Reads คงเหลือ",
+    quotaWritesLabel: "Writes คงเหลือ",
+    quotaRefreshAria: "รีเฟรชโควตา",
+    quotaLoading: "กำลังตรวจสอบโควตาจริงจาก Firebase...",
+    quotaStatusNormal: (tm) => `ปกติ • เปิดโหมดประหยัดอัตโนมัติเมื่อคงเหลือต่ำกว่า 20% (อัปเดต ${tm})`,
+    quotaStatusEco: (tm) => `⚡ โหมดประหยัดอัตโนมัติทำงานอยู่ (คงเหลือ < 20%) — ปิดฟีเจอร์เสริมชั่วคราว และจะคืนค่าเองเมื่อรีเซ็ตวันใหม่ (อัปเดต ${tm})`,
+    quotaStatusUnavailable: "ยังไม่ได้ตั้งค่า /quota หรือสิทธิ์ Monitoring Viewer บน Cloudflare/GCP",
+    quotaEcoActivatedToast: "⚡ โควตาคงเหลือต่ำกว่า 20% — เปิดโหมดประหยัดอัตโนมัติแล้ว",
+    quotaEcoRestoredToast: "✅ รอบโควตาใหม่พร้อมแล้ว — คืนค่าฟีเจอร์ปกติอัตโนมัติ",
     featTyping: "สถานะ \"กำลังพิมพ์...\"",
     featTypingNote: "ปิด (แนะนำ): ประหยัด Write/Read มากที่สุด ฝั่งตรงข้ามแค่ไม่เห็นว่ากำลังพิมพ์",
     featHeartbeat: "อัปเดตออนไลน์ต่อเนื่อง (Heartbeat)",
     featHeartbeatNote: "ปิด (แนะนำ): อัปเดตสถานะเฉพาะตอนเข้า-ออกแชต ประหยัด Write เบื้องหลัง",
     featReadReceipts: "ส่งสถานะ \"อ่านแล้ว\" (Read Receipt)",
-    featReadReceiptsNote: "เปิด (ค่าเริ่มต้น): แสดงว่าอ่านข้อความแล้ว หากปิดจะช่วยลด Write เวลาอ่านหลายข้อความ",
+    featReadReceiptsNote: "เปิด (ค่าเริ่มต้น): แสดงสถานะ ✓✓ อ่านแล้วแบบประหยัด (รวบส่งผ่าน readCursor)",
     featRealtimePin: "ซิงก์ข้อความปักหมุดแบบเรียลไทม์",
     featRealtimePinNote: "ปิด (แนะนำ): โหลดปักหมุดครั้งเดียวตอนเข้าห้อง ช่วยลด Listener ลง 1 ตัว",
     featGameBadge: "ไอคอนสีเขียวแจ้งข้อความใหม่หน้าเกม",
@@ -149,7 +159,6 @@ const I18N = {
     sent: "✓ ส่งแล้ว",
     read: "✓✓ อ่านแล้ว",
     sending: "กำลังส่ง...",
-    readAt: (d, t) => `อ่านเมื่อ ${d} เวลา ${t} น.`,
     editedTag: "(แก้ไขแล้ว)",
     unsentText: "ข้อความนี้ถูกยกเลิกแล้ว",
     replyTo: (name) => `ตอบกลับ ${name}`,
@@ -273,12 +282,22 @@ const I18N = {
     btnSleepSnooze: "Disable tonight (until 06:00)",
     sleepSnoozedToast: "Sleep-guard paused until 06:00 (resets automatically tomorrow night)",
     featSectionTitle: "⚡ Quota & Realtime Features",
+    quotaCardTitle: "📊 Firebase Quota Remaining Today",
+    quotaReadsLabel: "Reads left",
+    quotaWritesLabel: "Writes left",
+    quotaRefreshAria: "Refresh quota",
+    quotaLoading: "Checking live Firebase quota...",
+    quotaStatusNormal: (tm) => `Normal • Auto Eco Mode activates below 20% remaining (updated ${tm})`,
+    quotaStatusEco: (tm) => `⚡ Auto Eco Mode active (< 20% left) — Extra features paused until daily reset (updated ${tm})`,
+    quotaStatusUnavailable: "Quota endpoint (/quota) or Monitoring Viewer role not configured yet",
+    quotaEcoActivatedToast: "⚡ Quota below 20% — Auto Eco Mode activated",
+    quotaEcoRestoredToast: "✅ Daily quota reset — Normal features restored",
     featTyping: "Typing indicator",
     featTypingNote: "OFF (Recommended): Saves the most Writes/Reads; partner just won't see 'Typing...'",
     featHeartbeat: "Periodic online heartbeat",
     featHeartbeatNote: "OFF (Recommended): Updates online status only on enter/exit, saving background Writes",
     featReadReceipts: "Send read receipts",
-    featReadReceiptsNote: "ON (Default): Shows 'Read' checkmarks; turn off to save Writes when reading messages",
+    featReadReceiptsNote: "ON (Default): Shows ✓✓ Read via lightweight debounced room cursor",
     featRealtimePin: "Realtime pinned message sync",
     featRealtimePinNote: "OFF (Recommended): Loads pinned message once on room open, saving 1 listener",
     featGameBadge: "Green unread icon in game",
@@ -323,7 +342,6 @@ const I18N = {
     sent: "✓ Sent",
     read: "✓✓ Read",
     sending: "Sending...",
-    readAt: (d, t) => `Read on ${d} at ${t}`,
     editedTag: "(edited)",
     unsentText: "This message was unsent",
     replyTo: (name) => `Replying to ${name}`,
@@ -778,6 +796,11 @@ const state = {
       gamePresence: readFlag("gamePresence")
     };
   })(),
+  autoEcoActive: false,
+  quotaInfo: null,
+  quotaPollId: null,
+  quotaFetchInFlight: false,
+  lastQuotaFetchAtMs: 0,
   camoMode: safeLocalGet("ca_shader_view", "0") === "1",
   mySilentAlert: safeLocalGet("ca_mute_alerts", "0") === "1",
   pickingMedia: false,
@@ -798,6 +821,21 @@ const state = {
   originalTopTitle: null,
   hasTabUnreadDot: false,
 
+  // Stream stability & debounced read cursor
+  msgReconnectTimerId: null,
+  msgReconnectAttempt: 0,
+  membersReconnectTimerId: null,
+  streamWatchdogTimerId: null,
+  lastRoomMetaMessageMs: 0,
+  lastLiveNewestServerMs: 0,
+  lastStreamRecoveryAtMs: 0,
+  lastHiddenAtMs: 0,
+  readCursorDebounceId: null,
+  readCursorRetryId: null,
+  readCursorRetryCount: 0,
+  readCursorPendingMsgId: null,
+  readCursorPendingMsgMs: 0,
+
   // Popovers & Modals
   confirmAction: null,
   lastEmptyTapMs: 0,
@@ -811,7 +849,6 @@ const state = {
   partnerReadCursorMs: 0,
   myReadCursorMs: 0,
   lastReadMarkedMsgId: null,
-  readMarkedIds: new Set(),
   pendingAvatarObjectUrl: null,
   camoAutoFillPages: 0,
   committedLocalTimes: new Map()
@@ -906,7 +943,6 @@ const els = {
   recTimer: $("rec-timer"),
   voiceSendBtn: $("voice-send-btn"),
 
-  receiptPopover: $("receipt-popover"),
   searchModal: $("search-modal"),
   closeSearchBtn: $("close-search-btn"),
   tabSearchBtn: $("tab-search-btn"),
@@ -938,6 +974,16 @@ const els = {
   sleepGuardDesc: $("sleep-guard-desc"),
   sleepAwakeBtn: $("sleep-awake-btn"),
   sleepSnoozeBtn: $("sleep-snooze-btn"),
+  quotaCard: $("quota-status-card"),
+  quotaRefreshBtn: $("quota-refresh-btn"),
+  quotaReadsPct: $("quota-reads-pct"),
+  quotaReadsBar: $("quota-reads-bar"),
+  quotaReadsDetail: $("quota-reads-detail"),
+  quotaWritesPct: $("quota-writes-pct"),
+  quotaWritesBar: $("quota-writes-bar"),
+  quotaWritesDetail: $("quota-writes-detail"),
+  quotaStatusNote: $("quota-status-note"),
+  featGroup: $("pref-feat-group"),
   prefFeatTyping: $("pref-feat-typing"),
   prefFeatHeartbeat: $("pref-feat-heartbeat"),
   prefFeatRead: $("pref-feat-read"),
@@ -977,7 +1023,8 @@ if (isFirebaseConfigured()) {
   auth = getAuth(firebaseApp);
   try {
     db = initializeFirestore(firebaseApp, {
-      localCache: memoryLocalCache()
+      localCache: memoryLocalCache(),
+      experimentalAutoDetectLongPolling: true
     });
   } catch {
     db = getFirestore(firebaseApp);
@@ -1085,6 +1132,278 @@ function getWorkerAuthUrl() {
   if (!baseUrl) return "";
   return baseUrl.replace(/\/+$/, "") + "/auth";
 }
+
+// ==================== LIVE FIREBASE QUOTA & AUTO ECO MODE (< 20% REMAINING) ====================
+const QUOTA_STATE_KEY = "ca_quota_state_v1";
+const QUOTA_ECO_THRESHOLD_PCT = 20;
+const QUOTA_POLL_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+const ECO_PAGE_SIZE = 10;
+
+function getPacificDayKey(nowMs = Date.now()) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Los_Angeles",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(new Date(nowMs));
+    const y = parts.find((p) => p.type === "year")?.value || "";
+    const m = parts.find((p) => p.type === "month")?.value || "";
+    const d = parts.find((p) => p.type === "day")?.value || "";
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {}
+  return new Date(nowMs).toISOString().slice(0, 10);
+}
+
+function getWorkerQuotaUrl() {
+  const explicit = PUSH_CONFIG && PUSH_CONFIG.quotaWorkerUrl ? String(PUSH_CONFIG.quotaWorkerUrl).trim() : "";
+  if (explicit) return explicit;
+  const baseUrl = PUSH_CONFIG && PUSH_CONFIG.workerUrl ? String(PUSH_CONFIG.workerUrl).trim() : "";
+  if (!baseUrl) return "";
+  return baseUrl.replace(/\/+$/, "") + "/quota";
+}
+
+function isFeatureActive(key) {
+  if (state.autoEcoActive) return false;
+  return Boolean(state.features && state.features[key]);
+}
+
+function getEffectivePageSize() {
+  const base = Number(CHAT_SETTINGS.pageSize) || 20;
+  return state.autoEcoActive ? Math.min(ECO_PAGE_SIZE, base) : base;
+}
+
+function formatQuotaCount(n) {
+  const num = Number(n) || 0;
+  if (num >= 1000) return `${(num / 1000).toFixed(num >= 10000 ? 1 : 1)}K`;
+  return String(Math.round(num));
+}
+
+function loadCachedQuotaState() {
+  try {
+    const raw = safeLocalGet(QUOTA_STATE_KEY, "");
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return;
+    const todayKey = getPacificDayKey();
+    if (parsed.dayKey === todayKey) {
+      state.quotaInfo = parsed;
+      state.autoEcoActive = Boolean(parsed.ecoActive);
+    } else {
+      // New Pacific billing day: automatically clear yesterday's Auto Eco Mode immediately
+      state.quotaInfo = null;
+      state.autoEcoActive = false;
+      safeLocalSet(QUOTA_STATE_KEY, JSON.stringify({ dayKey: todayKey, ecoActive: false, updatedAt: 0 }));
+    }
+  } catch {}
+}
+
+function syncFeatureTogglesDisabledUI() {
+  const lockedByEco = Boolean(state.autoEcoActive);
+  if (els.featGroup) {
+    els.featGroup.classList.toggle("eco-paused", lockedByEco);
+  }
+  const toggles = [
+    els.prefFeatTyping,
+    els.prefFeatHeartbeat,
+    els.prefFeatRead,
+    els.prefFeatPin,
+    els.prefFeatBadge,
+    els.prefFeatGamePresence
+  ];
+  for (const el of toggles) {
+    if (el) el.disabled = lockedByEco;
+  }
+}
+
+function setQuotaBarVisual(barEl, remainingPct) {
+  if (!barEl) return;
+  const clamped = Math.max(0, Math.min(100, Number(remainingPct) || 0));
+  barEl.style.width = `${clamped.toFixed(1)}%`;
+  barEl.classList.remove("level-ok", "level-warn", "level-crit");
+  if (clamped < QUOTA_ECO_THRESHOLD_PCT) barEl.classList.add("level-crit");
+  else if (clamped < 40) barEl.classList.add("level-warn");
+  else barEl.classList.add("level-ok");
+}
+
+function renderQuotaCard(statusOverride = "") {
+  if (!els.quotaCard) return;
+  const q = state.quotaInfo;
+  const todayKey = getPacificDayKey();
+  const hasTodayData = Boolean(q && q.dayKey === todayKey && q.reads && q.writes);
+
+  els.quotaCard.classList.toggle("eco-active", Boolean(state.autoEcoActive));
+  syncFeatureTogglesDisabledUI();
+
+  if (statusOverride === "loading" && !hasTodayData) {
+    if (els.quotaReadsPct) els.quotaReadsPct.textContent = "—";
+    if (els.quotaWritesPct) els.quotaWritesPct.textContent = "—";
+    if (els.quotaReadsDetail) els.quotaReadsDetail.textContent = "";
+    if (els.quotaWritesDetail) els.quotaWritesDetail.textContent = "";
+    if (els.quotaStatusNote) els.quotaStatusNote.textContent = t("quotaLoading");
+    return;
+  }
+
+  if (!hasTodayData) {
+    if (els.quotaReadsPct) els.quotaReadsPct.textContent = "—";
+    if (els.quotaWritesPct) els.quotaWritesPct.textContent = "—";
+    if (els.quotaReadsDetail) els.quotaReadsDetail.textContent = "";
+    if (els.quotaWritesDetail) els.quotaWritesDetail.textContent = "";
+    setQuotaBarVisual(els.quotaReadsBar, 0);
+    setQuotaBarVisual(els.quotaWritesBar, 0);
+    if (els.quotaStatusNote) {
+      els.quotaStatusNote.textContent = statusOverride === "loading" ? t("quotaLoading") : t("quotaStatusUnavailable");
+    }
+    return;
+  }
+
+  const rRem = Math.max(0, Math.min(100, Number(q.reads.remainingPct) || 0));
+  const wRem = Math.max(0, Math.min(100, Number(q.writes.remainingPct) || 0));
+  if (els.quotaReadsPct) els.quotaReadsPct.textContent = `${rRem.toFixed(1)}%`;
+  if (els.quotaWritesPct) els.quotaWritesPct.textContent = `${wRem.toFixed(1)}%`;
+  if (els.quotaReadsDetail) {
+    els.quotaReadsDetail.textContent = `${formatQuotaCount(q.reads.used)} / ${formatQuotaCount(q.reads.limit)}`;
+  }
+  if (els.quotaWritesDetail) {
+    els.quotaWritesDetail.textContent = `${formatQuotaCount(q.writes.used)} / ${formatQuotaCount(q.writes.limit)}`;
+  }
+  setQuotaBarVisual(els.quotaReadsBar, rRem);
+  setQuotaBarVisual(els.quotaWritesBar, wRem);
+
+  const tm = q.updatedAt ? formatTimeHM(new Date(q.updatedAt)) : "--:--";
+  if (els.quotaStatusNote) {
+    els.quotaStatusNote.textContent = state.autoEcoActive
+      ? t("quotaStatusEco", tm)
+      : t("quotaStatusNormal", tm);
+  }
+}
+
+function applyAutoEcoState(nextEcoActive, announce = false) {
+  const next = Boolean(nextEcoActive);
+  const prev = Boolean(state.autoEcoActive);
+  state.autoEcoActive = next;
+  if (prev === next) {
+    renderQuotaCard();
+    return;
+  }
+
+  if (next) {
+    clearTypingActivity();
+    stopPresenceHeartbeat();
+    if (state.readCursorDebounceId) {
+      clearTimeout(state.readCursorDebounceId);
+      state.readCursorDebounceId = null;
+    }
+    if (state.roomId) {
+      subscribeRoomMetadata(state.roomId);
+    }
+    if (announce && !state.camoMode) {
+      showToast(t("quotaEcoActivatedToast"), false, 4500);
+    }
+  } else {
+    if (state.roomId) {
+      subscribeRoomMetadata(state.roomId);
+      startPresenceHeartbeat(true);
+      if (isFeatureActive("readReceipts")) {
+        markVisiblePartnerMessagesRead();
+      }
+    }
+    if (announce && !state.camoMode) {
+      showToast(t("quotaEcoRestoredToast"), false, 4000);
+    }
+  }
+  renderQuotaCard();
+}
+
+async function refreshFirebaseQuota(force = false) {
+  const url = getWorkerQuotaUrl();
+  if (!url || !auth || !auth.currentUser) {
+    renderQuotaCard();
+    return null;
+  }
+  if (state.quotaFetchInFlight) return state.quotaInfo;
+
+  const todayKey = getPacificDayKey();
+  // Auto-reset yesterday's Eco Mode immediately on Pacific day rollover before fetching
+  if (state.quotaInfo && state.quotaInfo.dayKey && state.quotaInfo.dayKey !== todayKey) {
+    state.quotaInfo = null;
+    safeLocalSet(QUOTA_STATE_KEY, JSON.stringify({ dayKey: todayKey, ecoActive: false, updatedAt: 0 }));
+    applyAutoEcoState(false, true);
+  }
+
+  const now = Date.now();
+  if (!force && state.lastQuotaFetchAtMs > 0 && (now - state.lastQuotaFetchAtMs) < QUOTA_POLL_INTERVAL_MS) {
+    renderQuotaCard();
+    return state.quotaInfo;
+  }
+
+  state.quotaFetchInFlight = true;
+  if (els.quotaRefreshBtn) els.quotaRefreshBtn.disabled = true;
+  if (!state.quotaInfo || state.quotaInfo.dayKey !== todayKey) {
+    renderQuotaCard("loading");
+  }
+
+  try {
+    const idToken = await auth.currentUser.getIdToken();
+    const reqUrl = force ? `${url}?refresh=1` : url;
+    const res = await fetch(reqUrl, {
+      method: "GET",
+      headers: {
+        "Authorization": `Bearer ${idToken}`
+      }
+    });
+    const data = res ? await res.json().catch(() => null) : null;
+    if (!res || !res.ok || !data || data.ok !== true || !data.reads || !data.writes) {
+      renderQuotaCard("unavailable");
+      return null;
+    }
+
+    const rRem = Number(data.reads.remainingPct);
+    const wRem = Number(data.writes.remainingPct);
+    const minRem = Number.isFinite(Number(data.minRemainingPct))
+      ? Number(data.minRemainingPct)
+      : Math.min(rRem, wRem);
+    const ecoActive = Boolean(data.ecoRecommended) || rRem < QUOTA_ECO_THRESHOLD_PCT || wRem < QUOTA_ECO_THRESHOLD_PCT;
+    const snapshot = {
+      dayKey: data.dayKey || todayKey,
+      reads: data.reads,
+      writes: data.writes,
+      minRemainingPct: minRem,
+      ecoActive,
+      updatedAt: Number(data.updatedAt) || Date.now()
+    };
+
+    state.quotaInfo = snapshot;
+    state.lastQuotaFetchAtMs = Date.now();
+    safeLocalSet(QUOTA_STATE_KEY, JSON.stringify(snapshot));
+    applyAutoEcoState(ecoActive, true);
+    return snapshot;
+  } catch {
+    renderQuotaCard("unavailable");
+    return null;
+  } finally {
+    state.quotaFetchInFlight = false;
+    if (els.quotaRefreshBtn) els.quotaRefreshBtn.disabled = false;
+  }
+}
+
+function startQuotaPolling() {
+  stopQuotaPolling();
+  state.quotaPollId = setInterval(() => {
+    if (document.visibilityState === "visible" && navigator.onLine && state.user && state.sessionUnlocked) {
+      refreshFirebaseQuota(false);
+    }
+  }, QUOTA_POLL_INTERVAL_MS);
+}
+
+function stopQuotaPolling() {
+  if (state.quotaPollId) {
+    clearInterval(state.quotaPollId);
+    state.quotaPollId = null;
+  }
+}
+
+loadCachedQuotaState();
 
 async function handleCamoUnlockSubmit(e) {
   e.preventDefault();
@@ -1249,6 +1568,7 @@ function applyLanguage() {
   if (els.profileModal && !els.profileModal.classList.contains("hidden")) {
     syncPushToggleState();
   }
+  renderQuotaCard();
 }
 
 function toggleLanguage() {
@@ -1277,7 +1597,7 @@ function stopActiveAudio() {
 }
 
 function closeAllPopovers() {
-  if (els.receiptPopover) els.receiptPopover.classList.add("hidden");
+  // Read-time popover removed to streamline UI and save quota
 }
 
 function closeAllModals() {
@@ -1784,6 +2104,8 @@ async function enterRoomById(roomId, opts = {}) {
   }
   await Promise.allSettled(writes);
   syncExistingPushSubscriptionToFirestore(false);
+  refreshFirebaseQuota(false);
+  startQuotaPolling();
 }
 
 // Room pairing UI removed — users enter shared 2-person room directly.
@@ -1804,7 +2126,9 @@ async function setPresenceOnline() {
 }
 
 // Opportunistic presence refresh on real chat interaction (send/read) so partner doesn't send redundant push while we're actively chatting
-function touchMyPresenceIfStale(minIntervalMs = 45000) {
+// Skipped automatically when Auto Eco Mode is active to eliminate extra writes.
+function touchMyPresenceIfStale(minIntervalMs = 90000) {
+  if (state.autoEcoActive) return;
   if (!db || !state.user || !state.roomId || document.visibilityState !== "visible" || !navigator.onLine) return;
   const now = Date.now();
   if (now - (state.lastPresenceTouchMs || 0) < minIntervalMs) return;
@@ -1830,7 +2154,7 @@ function setPresenceOffline() {
 function startPresenceHeartbeat(skipInitialWrite = false) {
   stopPresenceHeartbeat();
   if (!skipInitialWrite) setPresenceOnline();
-  if (state.features.heartbeat) {
+  if (isFeatureActive("heartbeat")) {
     state.heartbeatId = setInterval(() => {
       if (document.visibilityState === "visible" && navigator.onLine) {
         setPresenceOnline();
@@ -1851,14 +2175,14 @@ function stopPresenceHeartbeat() {
 }
 
 function notifyTypingActivity() {
-  if (!state.features.typing || !state.roomId || !state.user) return;
+  if (!isFeatureActive("typing") || !state.roomId || !state.user) return;
   const now = Date.now();
   if (!state.isTypingSent || (now - state.lastTypingPingAt) > 5000) {
     state.isTypingSent = true;
     state.lastTypingPingAt = now;
     updateMyMemberFields({ typing: true, typingUpdatedAt: serverTimestamp() });
-    if (state.features.readReceipts) {
-      markVisiblePartnerMessagesRead();
+    if (isFeatureActive("readReceipts")) {
+      markVisiblePartnerMessagesRead({ forceVisible: true });
     }
   }
   if (state.typingTimerId) clearTimeout(state.typingTimerId);
@@ -1953,6 +2277,37 @@ function updatePartnerHeader() {
 }
 
 // ==================== REALTIME SUBSCRIPTIONS & PAGINATION ====================
+const STREAM_WATCHDOG_DELAY_MS = 3500;
+const STREAM_RECOVERY_COOLDOWN_MS = 20000;
+const READ_CURSOR_DEBOUNCE_MS = 1500;
+const READ_CURSOR_RETRY_DELAY_MS = 2000;
+
+function clearReadCursorTimers() {
+  if (state.readCursorDebounceId) {
+    clearTimeout(state.readCursorDebounceId);
+    state.readCursorDebounceId = null;
+  }
+  if (state.readCursorRetryId) {
+    clearTimeout(state.readCursorRetryId);
+    state.readCursorRetryId = null;
+  }
+}
+
+function clearStreamTimers() {
+  if (state.msgReconnectTimerId) {
+    clearTimeout(state.msgReconnectTimerId);
+    state.msgReconnectTimerId = null;
+  }
+  if (state.membersReconnectTimerId) {
+    clearTimeout(state.membersReconnectTimerId);
+    state.membersReconnectTimerId = null;
+  }
+  if (state.streamWatchdogTimerId) {
+    clearTimeout(state.streamWatchdogTimerId);
+    state.streamWatchdogTimerId = null;
+  }
+}
+
 function cleanupRoomListeners() {
   try { if (state.unsubRoom) state.unsubRoom(); } catch {}
   try { if (state.unsubMembers) state.unsubMembers(); } catch {}
@@ -1960,7 +2315,10 @@ function cleanupRoomListeners() {
   state.unsubRoom = null;
   state.unsubMembers = null;
   state.unsubMessages = null;
+  clearStreamTimers();
+  clearReadCursorTimers();
   stopPresenceHeartbeat();
+  stopQuotaPolling();
   clearTypingActivity();
   setDesktopTabUnreadDot(false);
   state.myMemberData = null;
@@ -1979,7 +2337,12 @@ function cleanupRoomListeners() {
   state.partnerReadCursorMs = 0;
   state.myReadCursorMs = 0;
   state.lastReadMarkedMsgId = null;
-  state.readMarkedIds.clear();
+  state.readCursorRetryCount = 0;
+  state.readCursorPendingMsgId = null;
+  state.readCursorPendingMsgMs = 0;
+  state.msgReconnectAttempt = 0;
+  state.lastRoomMetaMessageMs = 0;
+  state.lastLiveNewestServerMs = 0;
   state.camoAutoFillPages = 0;
   // Wipe mounted chat DOM immediately so locking or switching accounts never flashes previous account messages
   if (els.messagesList) els.messagesList.replaceChildren();
@@ -2002,10 +2365,69 @@ function cleanupRoomListeners() {
   renderPinnedBar();
 }
 
+function scheduleMessageStreamWatchdog() {
+  if (!db || !state.roomId || !state.user || !navigator.onLine) return;
+  if (state.streamWatchdogTimerId) return;
+  const targetRoomId = state.roomId;
+  state.streamWatchdogTimerId = setTimeout(() => {
+    state.streamWatchdogTimerId = null;
+    if (state.roomId !== targetRoomId || !navigator.onLine) return;
+    if (state.lastRoomMetaMessageMs > state.lastLiveNewestServerMs + 1500) {
+      recoverMessagesStream("watchdog");
+    }
+  }, STREAM_WATCHDOG_DELAY_MS);
+}
+
+function recoverMessagesStream(reason = "watchdog") {
+  if (!db || !state.roomId || !state.user || !navigator.onLine) return;
+  const now = Date.now();
+  if (state.unsubMessages && (now - (state.lastStreamRecoveryAtMs || 0)) < STREAM_RECOVERY_COOLDOWN_MS) {
+    return;
+  }
+  state.lastStreamRecoveryAtMs = now;
+  console.warn(`Recovering messages stream (${reason})...`);
+  subscribeMessagesStream(state.roomId, { preserveHistory: true });
+}
+
+async function checkRoomFreshnessOnResume() {
+  if (!db || !state.roomId || !state.user || !navigator.onLine) return;
+  const targetRoomId = state.roomId;
+  if (!state.unsubMessages) {
+    subscribeMessagesStream(targetRoomId, { preserveHistory: true });
+    return;
+  }
+  if (!state.unsubMembers) {
+    subscribeMembersStream(targetRoomId);
+  }
+  try {
+    const roomSnap = await withTimeout(getDoc(doc(db, "rooms", targetRoomId)), 5000);
+    if (state.roomId !== targetRoomId) return;
+    const data = roomSnap && roomSnap.exists() ? roomSnap.data() : null;
+    if (data) {
+      applyRoomMetadataSnapshot(data, isFeatureActive("realtimePin"));
+      const metaMs = toTimestampMs(data.lastMessageAt);
+      if (metaMs > state.lastLiveNewestServerMs + 1000) {
+        recoverMessagesStream("resume");
+      }
+    }
+  } catch {}
+}
+
 function applyRoomMetadataSnapshot(data, includePin = true) {
   if (includePin) {
     state.pinnedMessage = data && data.pinnedMessage && data.pinnedMessage.id ? data.pinnedMessage : null;
     renderPinnedBar();
+  }
+
+  const metaLastMsgMs = toTimestampMs(data && data.lastMessageAt);
+  if (metaLastMsgMs > state.lastRoomMetaMessageMs) {
+    state.lastRoomMetaMessageMs = metaLastMsgMs;
+  }
+  if (
+    state.initialScrollDone &&
+    state.lastRoomMetaMessageMs > state.lastLiveNewestServerMs + 1500
+  ) {
+    scheduleMessageStreamWatchdog();
   }
 
   const rc = data && data.readCursor && typeof data.readCursor === "object" ? data.readCursor : {};
@@ -2041,11 +2463,11 @@ function subscribeRoomMetadata(roomId) {
   if (!db || !roomId) return;
   const roomRef = doc(db, "rooms", roomId);
 
-  if (state.features.realtimePin || state.features.readReceipts) {
+  if (isFeatureActive("realtimePin") || isFeatureActive("readReceipts")) {
     let firstMetaSnap = true;
     state.unsubRoom = onSnapshot(roomRef, (roomSnap) => {
       const data = roomSnap.exists() ? roomSnap.data() : null;
-      const syncPin = firstMetaSnap || state.features.realtimePin;
+      const syncPin = firstMetaSnap || isFeatureActive("realtimePin");
       firstMetaSnap = false;
       applyRoomMetadataSnapshot(data, syncPin);
     }, () => {});
@@ -2058,13 +2480,17 @@ function subscribeRoomMetadata(roomId) {
   }
 }
 
-function subscribeRoom(roomId) {
-  cleanupRoomListeners();
+function subscribeMembersStream(roomId) {
+  if (state.unsubMembers) {
+    try { state.unsubMembers(); } catch {}
+    state.unsubMembers = null;
+  }
+  if (state.membersReconnectTimerId) {
+    clearTimeout(state.membersReconnectTimerId);
+    state.membersReconnectTimerId = null;
+  }
+  if (!db || !roomId || !state.user) return;
 
-  // 0. Room metadata (readCursor + pinnedMessage; saves listener when both realtimePin & readReceipts are OFF)
-  subscribeRoomMetadata(roomId);
-
-  // 1. Members (partner profile, presence, typing)
   const membersCol = collection(db, "rooms", roomId, "members");
   state.unsubMembers = onSnapshot(membersCol, (snap) => {
     let foundPartner = null;
@@ -2094,18 +2520,70 @@ function subscribeRoom(roomId) {
     }
   }, (err) => {
     console.error("Members listener error:", err);
+    state.unsubMembers = null;
     if (err && err.code === "permission-denied" && state.user && !state.retriedAutoJoin) {
       state.retriedAutoJoin = true;
       clearCachedJoinedRoom();
       autoJoinDefaultRoom(state.user).catch(() => {});
+      return;
+    }
+    if (state.roomId === roomId) {
+      state.membersReconnectTimerId = setTimeout(() => {
+        state.membersReconnectTimerId = null;
+        if (state.roomId === roomId && navigator.onLine) {
+          subscribeMembersStream(roomId);
+        }
+      }, 4000);
     }
   });
+}
 
-  // 2. Live newest page of messages (ordered by serverTimestamp)
+function preserveEvictedLiveMessages(prevLive, nextLive) {
+  if (!Array.isArray(prevLive) || prevLive.length === 0) return;
+  const nextIds = new Set(nextLive.map((m) => m.id));
+  let oldestNextServerMs = Infinity;
+  for (const m of nextLive) {
+    const ms = toTimestampMs(m.createdAt);
+    if (ms > 0 && ms < oldestNextServerMs) oldestNextServerMs = ms;
+  }
+  if (!Number.isFinite(oldestNextServerMs)) return;
+
+  const evicted = [];
+  for (const prevMsg of prevLive) {
+    if (nextIds.has(prevMsg.id)) continue;
+    const prevMs = toTimestampMs(prevMsg.createdAt);
+    // Only archive messages that genuinely rolled off the older edge of the live window
+    if (prevMs > 0 && prevMs <= oldestNextServerMs) {
+      evicted.push({ ...prevMsg, _pending: false, _fromCache: false });
+    }
+  }
+  if (evicted.length === 0) return;
+
+  const mergedById = new Map();
+  for (const m of state.olderMessages) mergedById.set(m.id, m);
+  for (const m of evicted) mergedById.set(m.id, m);
+  state.olderMessages = Array.from(mergedById.values()).sort(
+    (a, b) => toTimestampMs(a.createdAt) - toTimestampMs(b.createdAt)
+  );
+}
+
+function subscribeMessagesStream(roomId, { preserveHistory = false } = {}) {
+  if (state.unsubMessages) {
+    try { state.unsubMessages(); } catch {}
+    state.unsubMessages = null;
+  }
+  if (state.msgReconnectTimerId) {
+    clearTimeout(state.msgReconnectTimerId);
+    state.msgReconnectTimerId = null;
+  }
+  if (!db || !roomId || !state.user) return;
+
+  const pageSize = getEffectivePageSize();
   const msgsRef = collection(db, "rooms", roomId, "messages");
-  const liveQuery = query(msgsRef, orderBy("createdAt", "desc"), limit(CHAT_SETTINGS.pageSize));
+  const liveQuery = query(msgsRef, orderBy("createdAt", "desc"), limit(pageSize));
 
   state.unsubMessages = onSnapshot(liveQuery, { includeMetadataChanges: true }, (snap) => {
+    state.msgReconnectAttempt = 0;
     const wasNearBottom = isNearBottom() || performance.now() <= state.initialScrollUntilMs;
     const docs = snap.docs;
     const newestAsc = docs.map((d) => ({
@@ -2114,16 +2592,33 @@ function subscribeRoom(roomId) {
       _pending: Boolean(d.metadata && d.metadata.hasPendingWrites),
       _fromCache: Boolean(d.metadata && d.metadata.fromCache)
     })).reverse();
+
+    let newestServerMs = state.lastLiveNewestServerMs;
     for (const m of newestAsc) {
       if (!m._pending && m.createdAt) {
         state.committedLocalTimes.delete(m.id);
       }
+      const ms = toTimestampMs(m.createdAt);
+      if (ms > newestServerMs) newestServerMs = ms;
+    }
+    state.lastLiveNewestServerMs = newestServerMs;
+    if (state.streamWatchdogTimerId && state.lastLiveNewestServerMs >= state.lastRoomMetaMessageMs - 1000) {
+      clearTimeout(state.streamWatchdogTimerId);
+      state.streamWatchdogTimerId = null;
     }
 
-    const isInitialRealLoad = !state.initialScrollDone && (docs.length > 0 || !(snap.metadata && snap.metadata.fromCache));
+    // Prevent mid-chat message gaps: keep messages that scroll out of the newest page window in state.olderMessages
+    if (state.liveMessages.length > 0) {
+      preserveEvictedLiveMessages(state.liveMessages, newestAsc);
+    }
+
+    const isInitialRealLoad = !preserveHistory && !state.initialScrollDone && (docs.length > 0 || !(snap.metadata && snap.metadata.fromCache));
     if (isInitialRealLoad) {
       state.oldestCursor = docs.length > 0 ? docs[docs.length - 1] : null;
-      state.hasMoreOlder = docs.length >= CHAT_SETTINGS.pageSize;
+      state.hasMoreOlder = docs.length >= pageSize;
+    } else if (preserveHistory && !state.oldestCursor && docs.length > 0) {
+      state.oldestCursor = docs[docs.length - 1];
+      state.hasMoreOlder = docs.length >= pageSize;
     }
 
     const prevLatestId = state.lastRenderedLatestId;
@@ -2140,6 +2635,7 @@ function subscribeRoom(roomId) {
       setTimeout(scrollToBottom, 220);
       if (state.camoMode) ensureCamoScrollable();
     } else if (!state.initialScrollDone) {
+      state.initialScrollDone = true;
       scrollToBottom();
     } else if (newLatest && newLatest.id !== prevLatestId) {
       if (wasNearBottom || newLatest.senderId === state.user.uid || state.camoMode) {
@@ -2181,8 +2677,31 @@ function subscribeRoom(roomId) {
       autoJoinDefaultRoom(state.user).catch(() => {});
       return;
     }
-    showToast(err.message || t("errGeneric"), true);
+    // Self-healing reconnect with exponential backoff so a single transient 5G error never leaves messages permanently frozen
+    if (state.roomId === roomId) {
+      const delayMs = Math.min(15000, 2500 * Math.pow(2, Math.min(state.msgReconnectAttempt, 3)));
+      state.msgReconnectAttempt += 1;
+      state.msgReconnectTimerId = setTimeout(() => {
+        state.msgReconnectTimerId = null;
+        if (state.roomId === roomId && navigator.onLine) {
+          subscribeMessagesStream(roomId, { preserveHistory: true });
+        }
+      }, delayMs);
+    }
   });
+}
+
+function subscribeRoom(roomId) {
+  cleanupRoomListeners();
+
+  // 0. Room metadata (readCursor + pinnedMessage + lastMessageAt watchdog)
+  subscribeRoomMetadata(roomId);
+
+  // 1. Members (partner profile, presence, typing)
+  subscribeMembersStream(roomId);
+
+  // 2. Live newest page of messages (ordered by serverTimestamp)
+  subscribeMessagesStream(roomId, { preserveHistory: false });
 }
 
 function findTopVisibleAnchorRow() {
@@ -2208,12 +2727,13 @@ async function loadOlderMessages() {
   els.loadMoreBtn.textContent = t("loadingOlder");
 
   try {
+    const pageSize = getEffectivePageSize();
     const msgsRef = collection(db, "rooms", state.roomId, "messages");
     const olderQuery = query(
       msgsRef,
       orderBy("createdAt", "desc"),
       startAfter(state.oldestCursor),
-      limit(CHAT_SETTINGS.pageSize)
+      limit(pageSize)
     );
     const snap = await getDocs(olderQuery);
     const docs = snap.docs;
@@ -2228,9 +2748,14 @@ async function loadOlderMessages() {
       const prevScrollTop = els.timeline.scrollTop;
 
       state.oldestCursor = docs[docs.length - 1];
-      state.hasMoreOlder = docs.length >= CHAT_SETTINGS.pageSize;
+      state.hasMoreOlder = docs.length >= pageSize;
       const batchAsc = docs.map((d) => ({ id: d.id, ...d.data(), _pending: false, _fromCache: false })).reverse();
-      state.olderMessages = [...batchAsc, ...state.olderMessages];
+      const merged = new Map();
+      for (const m of batchAsc) merged.set(m.id, m);
+      for (const m of state.olderMessages) merged.set(m.id, m);
+      state.olderMessages = Array.from(merged.values()).sort(
+        (a, b) => toTimestampMs(a.createdAt) - toTimestampMs(b.createdAt)
+      );
 
       // Incremental DOM update: existing rows stay mounted (zero flicker)
       renderAllMessages();
@@ -2263,10 +2788,16 @@ function getCombinedMessages() {
   const byId = new Map();
   for (const m of state.olderMessages) byId.set(m.id, m);
   for (const m of state.liveMessages) byId.set(m.id, m);
-  return Array.from(byId.values());
+  const all = Array.from(byId.values());
+  all.sort((a, b) => {
+    const aMs = toTimestampMs(a.createdAt) || (state.committedLocalTimes.get(a.id)?.getTime() || Number.MAX_SAFE_INTEGER);
+    const bMs = toTimestampMs(b.createdAt) || (state.committedLocalTimes.get(b.id)?.getTime() || Number.MAX_SAFE_INTEGER);
+    return aMs - bMs;
+  });
+  return all;
 }
 
-// ==================== READ RECEIPTS (PER-MESSAGE + ROOM CURSOR + LOCAL READ) ====================
+// ==================== READ RECEIPTS (DEBOUNCED ROOM CURSOR + LOCAL READ) ====================
 function recordLocalReadTimestamp(roomId, uid, msgMs) {
   if (!roomId || !uid || !msgMs || msgMs <= 0) return false;
   const key = `ca_local_read_${roomId}_${uid}`;
@@ -2278,103 +2809,95 @@ function recordLocalReadTimestamp(roomId, uid, msgMs) {
   return false;
 }
 
-async function markVisiblePartnerMessagesRead() {
-  if (!db || !state.roomId || !state.user || document.visibilityState !== "visible") return;
+async function flushReadCursorWrite() {
+  if (!db || !state.roomId || !state.user || !isFeatureActive("readReceipts")) return;
+  const targetRoomId = state.roomId;
+  const uid = state.user.uid;
+  const pendingMsgId = state.readCursorPendingMsgId;
+  const pendingMsgMs = state.readCursorPendingMsgMs;
+  if (!pendingMsgId) return;
+  if (pendingMsgMs > 0 && state.myReadCursorMs >= pendingMsgMs) {
+    state.lastReadMarkedMsgId = pendingMsgId;
+    state.readCursorPendingMsgId = null;
+    state.readCursorPendingMsgMs = 0;
+    state.readCursorRetryCount = 0;
+    return;
+  }
+
+  state.lastReadMarkedMsgId = pendingMsgId;
+  try {
+    await setDoc(doc(db, "rooms", targetRoomId), {
+      readCursor: { [uid]: serverTimestamp() }
+    }, { merge: true });
+    if (state.roomId !== targetRoomId) return;
+    if (pendingMsgMs > state.myReadCursorMs) {
+      state.myReadCursorMs = pendingMsgMs;
+    }
+    state.readCursorPendingMsgId = null;
+    state.readCursorPendingMsgMs = 0;
+    state.readCursorRetryCount = 0;
+  } catch {
+    if (state.roomId !== targetRoomId) return;
+    state.lastReadMarkedMsgId = null;
+    // Automatic single retry after 2s in case of transient 5G drop
+    if (state.readCursorRetryCount < 1 && !state.readCursorRetryId) {
+      state.readCursorRetryCount += 1;
+      state.readCursorRetryId = setTimeout(() => {
+        state.readCursorRetryId = null;
+        flushReadCursorWrite();
+      }, READ_CURSOR_RETRY_DELAY_MS);
+    }
+  }
+}
+
+function markVisiblePartnerMessagesRead(opts = {}) {
+  const forceVisible = Boolean(opts && opts.forceVisible);
+  const immediate = Boolean(opts && opts.immediate);
+  if (!db || !state.roomId || !state.user) return;
+  if (!forceVisible && document.visibilityState !== "visible") return;
   clearPendingNotificationsAndBadge();
 
   const uid = state.user.uid;
-  // Scan only liveMessages (newest page) so scrolling old history never triggers retroactive readBy writes
   const recent = state.liveMessages;
   let newestPartnerMsg = null;
-  const toMarkMsgs = [];
 
   for (let i = 0; i < recent.length; i++) {
     const m = recent[i];
     if (m.senderId !== uid && !m.deleted && !m._pending) {
       newestPartnerMsg = m;
-      const mMs = toTimestampMs(m.createdAt);
-      const hasMyRead = Boolean(m.readBy && m.readBy[uid]);
-      const coveredByCursor = mMs > 0 && state.myReadCursorMs >= mMs;
-      if (hasMyRead || coveredByCursor) {
-        state.readMarkedIds.add(m.id);
-      } else if (!state.readMarkedIds.has(m.id)) {
-        toMarkMsgs.push(m);
-      }
     }
   }
   if (!newestPartnerMsg) return;
 
   const msgMs = toTimestampMs(newestPartnerMsg.createdAt);
-  // Always record local read timestamp (independent of readReceipts) so game unread badge clears even when readReceipts is OFF
+  // Always record local read timestamp (independent of readReceipts & Eco Mode) so game unread badge clears locally
   const localReadAdvanced = recordLocalReadTimestamp(state.roomId, uid, msgMs);
   if (localReadAdvanced) {
     touchMyPresenceIfStale();
   }
 
-  if (!state.features.readReceipts) return;
+  if (!isFeatureActive("readReceipts")) return;
 
-  const newestAlreadyHasReadBy = Boolean(newestPartnerMsg.readBy && newestPartnerMsg.readBy[uid]);
-  const alreadyReadByCursor = newestAlreadyHasReadBy || (msgMs > 0 && state.myReadCursorMs >= msgMs);
-  const needCursorUpdate = !alreadyReadByCursor && state.lastReadMarkedMsgId !== newestPartnerMsg.id;
+  const alreadyReadByCursor = msgMs > 0 && state.myReadCursorMs >= msgMs;
+  if (alreadyReadByCursor || state.lastReadMarkedMsgId === newestPartnerMsg.id) return;
 
-  if (!needCursorUpdate && toMarkMsgs.length === 0) return;
+  state.readCursorPendingMsgId = newestPartnerMsg.id;
+  state.readCursorPendingMsgMs = msgMs;
+  state.readCursorRetryCount = 0;
 
-  if (needCursorUpdate) {
-    state.lastReadMarkedMsgId = newestPartnerMsg.id;
+  if (state.readCursorDebounceId) {
+    clearTimeout(state.readCursorDebounceId);
+    state.readCursorDebounceId = null;
   }
-  for (const m of toMarkMsgs) {
-    state.readMarkedIds.add(m.id);
-  }
 
-  let cursorCommitted = !needCursorUpdate;
-  try {
-    const CHUNK = 400;
-    const batches = [];
-    if (toMarkMsgs.length === 0) {
-      const b = writeBatch(db);
-      b.set(doc(db, "rooms", state.roomId), {
-        readCursor: { [uid]: serverTimestamp() }
-      }, { merge: true });
-      batches.push(b);
-    } else {
-      for (let i = 0; i < toMarkMsgs.length; i += CHUNK) {
-        const slice = toMarkMsgs.slice(i, i + CHUNK);
-        const b = writeBatch(db);
-        for (const m of slice) {
-          b.update(doc(db, "rooms", state.roomId, "messages", m.id), {
-            [`readBy.${uid}`]: serverTimestamp()
-          });
-        }
-        if (i === 0 && needCursorUpdate) {
-          b.set(doc(db, "rooms", state.roomId), {
-            readCursor: { [uid]: serverTimestamp() }
-          }, { merge: true });
-        }
-        batches.push(b);
-      }
-    }
-
-    for (let i = 0; i < batches.length; i++) {
-      await batches[i].commit();
-      if (i === 0 && needCursorUpdate) cursorCommitted = true;
-    }
-    if (needCursorUpdate && msgMs > state.myReadCursorMs) {
-      state.myReadCursorMs = msgMs;
-    }
-  } catch {
-    for (const m of toMarkMsgs) {
-      state.readMarkedIds.delete(m.id);
-    }
-    if (needCursorUpdate && !cursorCommitted) {
-      try {
-        await setDoc(doc(db, "rooms", state.roomId), {
-          readCursor: { [uid]: serverTimestamp() }
-        }, { merge: true });
-        if (msgMs > state.myReadCursorMs) state.myReadCursorMs = msgMs;
-      } catch {
-        state.lastReadMarkedMsgId = null;
-      }
-    }
+  if (immediate) {
+    flushReadCursorWrite();
+  } else {
+    // Coalesce burst messages into 1 single rooms/{roomId}.readCursor write (saves 50-90% quota)
+    state.readCursorDebounceId = setTimeout(() => {
+      state.readCursorDebounceId = null;
+      flushReadCursorWrite();
+    }, READ_CURSOR_DEBOUNCE_MS);
   }
 }
 
@@ -2592,14 +3115,12 @@ function getMessageRenderSig(msg, serverDate) {
   if (!msg.deleted) {
     if (isMe) {
       if (!isPending) {
-        const readEntries = msg.readBy && typeof msg.readBy === "object"
-          ? Object.entries(msg.readBy).filter(([uid]) => uid !== state.user.uid)
-          : [];
-        let readStamp = readEntries.length > 0 ? readEntries[0][1] : null;
-        if (!readStamp && serverMs > 0 && state.partnerReadCursorMs >= serverMs) {
-          readStamp = state.partnerReadCursorTs;
-        }
-        readSig = readStamp ? `r:${toTimestampMs(readStamp) || 1}` : "s";
+        const hasLegacyReadBy = Boolean(
+          msg.readBy && typeof msg.readBy === "object" &&
+          Object.keys(msg.readBy).some((uid) => uid !== state.user.uid)
+        );
+        const isRead = hasLegacyReadBy || (serverMs > 0 && state.partnerReadCursorMs >= serverMs);
+        readSig = isRead ? "r" : "s";
       } else {
         readSig = "p";
       }
@@ -2952,26 +3473,16 @@ function buildMessageRow(msg, serverDate) {
 
   if (isMe && !msg.deleted) {
     if (!isPending) {
-      const readEntries = msg.readBy && typeof msg.readBy === "object"
-        ? Object.entries(msg.readBy).filter(([uid]) => uid !== state.user.uid)
-        : [];
-      let readStamp = readEntries.length > 0 ? readEntries[0][1] : null;
-      if (!readStamp && msgCreatedMs > 0 && state.partnerReadCursorMs >= msgCreatedMs) {
-        readStamp = state.partnerReadCursorTs;
-      }
-      const isRead = Boolean(readStamp);
+      const hasLegacyReadBy = Boolean(
+        msg.readBy && typeof msg.readBy === "object" &&
+        Object.keys(msg.readBy).some((uid) => uid !== state.user.uid)
+      );
+      const isRead = hasLegacyReadBy || (msgCreatedMs > 0 && state.partnerReadCursorMs >= msgCreatedMs);
 
-      const recBtn = document.createElement("button");
-      recBtn.type = "button";
-      recBtn.className = `receipt-btn${isRead ? " read" : ""}`;
-      recBtn.textContent = isRead ? t("read") : t("sent");
-      if (isRead) {
-        recBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          showReceiptPopover(readStamp, e.currentTarget);
-        });
-      }
-      meta.appendChild(recBtn);
+      const recLabel = document.createElement("span");
+      recLabel.className = `receipt-label${isRead ? " read" : ""}`;
+      recLabel.textContent = isRead ? t("read") : t("sent");
+      meta.appendChild(recLabel);
     }
   }
 
@@ -3624,7 +4135,6 @@ async function retryFailedMessage(tempId) {
       reactions: {},
       edited: false,
       deleted: false,
-      readBy: {},
       createdAt: serverTimestamp()
     });
     maybeSendPartnerPush();
@@ -3634,24 +4144,6 @@ async function retryFailedMessage(tempId) {
     scrollToBottom();
     showToast(err.message || t("errGeneric"), true);
   }
-}
-
-function showReceiptPopover(readTimestamp, anchorEl) {
-  closeAllPopovers();
-  const date = readTimestamp && typeof readTimestamp.toDate === "function" ? readTimestamp.toDate() : null;
-  if (!date) return;
-  els.receiptPopover.textContent = t("readAt", formatDateByLang(date, state.lang), formatTimeHM(date));
-  els.receiptPopover.classList.remove("hidden");
-  positionPopover(els.receiptPopover, anchorEl);
-}
-
-function positionPopover(popEl, anchorEl) {
-  const rect = anchorEl.getBoundingClientRect();
-  const popRect = popEl.getBoundingClientRect();
-  const left = Math.max(10, Math.min(window.innerWidth - popRect.width - 10, rect.left + rect.width / 2 - popRect.width / 2));
-  const top = rect.top - popRect.height - 8 > 10 ? rect.top - popRect.height - 8 : rect.bottom + 8;
-  popEl.style.left = `${left}px`;
-  popEl.style.top = `${top}px`;
 }
 
 async function toggleReaction(msgId, emoji) {
@@ -3850,7 +4342,6 @@ async function handleSendMessage(keepFocus = false) {
       reactions: {},
       edited: false,
       deleted: false,
-      readBy: {},
       createdAt: serverTimestamp()
     };
 
@@ -4038,7 +4529,6 @@ async function sendVoiceBlob(blob, ext, durationSec) {
       reactions: {},
       edited: false,
       deleted: false,
-      readBy: {},
       createdAt: serverTimestamp()
     });
     maybeSendPartnerPush();
@@ -4657,6 +5147,8 @@ function openProfileModal() {
   if (els.prefFeatBadge) els.prefFeatBadge.checked = Boolean(state.features.gameBadge);
   if (els.prefFeatGamePresence) els.prefFeatGamePresence.checked = Boolean(state.features.gamePresence);
   syncPushToggleState();
+  renderQuotaCard();
+  refreshFirebaseQuota(false);
 
   if (state.myProfile.avatarUrl && isSafeUrl(state.myProfile.avatarUrl)) {
     els.myAvatarPreview.src = state.myProfile.avatarUrl;
@@ -5259,6 +5751,11 @@ function initEvents() {
   // Profile modal
   els.openProfileBtn.addEventListener("click", openProfileModal);
   els.closeProfileBtn.addEventListener("click", () => els.profileModal.classList.add("hidden"));
+  if (els.quotaRefreshBtn) {
+    els.quotaRefreshBtn.addEventListener("click", () => {
+      refreshFirebaseQuota(true);
+    });
+  }
   els.changeAvatarBtn.addEventListener("click", () => {
     markPickingMedia(true);
     els.avatarInput.click();
@@ -5272,6 +5769,14 @@ function initEvents() {
   els.profileForm.addEventListener("submit", handleSaveProfile);
   els.chatLogoutBtn.addEventListener("click", handleLogout);
 
+  if (els.msgInput) {
+    els.msgInput.addEventListener("focus", () => {
+      if (state.roomId && state.sessionUnlocked) {
+        markVisiblePartnerMessagesRead({ forceVisible: true });
+      }
+    });
+  }
+
   // Lightbox & Confirm modal
   els.lightboxClose.addEventListener("click", () => els.lightboxModal.classList.add("hidden"));
   els.lightboxModal.addEventListener("click", (e) => {
@@ -5284,7 +5789,7 @@ function initEvents() {
 
   // Global dismiss popovers / Esc key
   document.addEventListener("click", (e) => {
-    if (!e.target.closest(".floating-popover, .receipt-btn")) {
+    if (!e.target.closest(".floating-popover")) {
       closeAllPopovers();
     }
   });
@@ -5297,7 +5802,8 @@ function initEvents() {
     els.connectionBanner.classList.toggle("hidden", navigator.onLine);
     if (navigator.onLine && state.roomId && document.visibilityState === "visible") {
       setPresenceOnline();
-      markVisiblePartnerMessagesRead();
+      checkRoomFreshnessOnResume();
+      markVisiblePartnerMessagesRead({ forceVisible: true });
     }
   };
   window.addEventListener("online", syncConn);
@@ -5306,8 +5812,9 @@ function initEvents() {
 
   window.addEventListener("focus", () => {
     setDesktopTabUnreadDot(false);
-    if (state.roomId && state.sessionUnlocked && document.visibilityState === "visible") {
+    if (state.roomId && state.sessionUnlocked) {
       clearPendingNotificationsAndBadge();
+      markVisiblePartnerMessagesRead({ forceVisible: true });
     }
     if (state.pickingMedia) {
       setTimeout(() => markPickingMedia(false), 1200);
@@ -5316,6 +5823,8 @@ function initEvents() {
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
+      const hiddenDurationMs = state.lastHiddenAtMs > 0 ? (Date.now() - state.lastHiddenAtMs) : 0;
+      state.lastHiddenAtMs = 0;
       state.lastUserActivityMs = Date.now();
       setDesktopTabUnreadDot(false);
       if (!state.user) return;
@@ -5327,9 +5836,14 @@ function initEvents() {
         touchSessionAccess();
         setPresenceOnline();
         clearPendingNotificationsAndBadge();
-        markVisiblePartnerMessagesRead();
+        markVisiblePartnerMessagesRead({ forceVisible: true });
+        if (!state.unsubMessages || hiddenDurationMs >= 15000) {
+          checkRoomFreshnessOnResume();
+        }
+        refreshFirebaseQuota(false);
       }
     } else {
+      state.lastHiddenAtMs = Date.now();
       closeSleepGuardModal();
       if (state.user) {
         if (state.sessionUnlocked && isSessionValid()) {

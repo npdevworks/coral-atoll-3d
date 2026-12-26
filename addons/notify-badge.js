@@ -1,7 +1,7 @@
 // addons/notify-badge.js
 // ตัวฟังข้อความใหม่แบบประหยัดโควตาสูงสุด: ฟังเฉพาะเอกสารห้อง 1 เอกสาร (rooms/{roomId}) + Persistent Local Cache
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, isFirebaseConfigured } from "./config.js?v=49";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, isFirebaseConfigured } from "./config.js?v=50";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
@@ -23,7 +23,38 @@ const GREEN_PERSON_SVG =
   '<path d="M4.5 20c0-3.9 3.4-6.4 7.5-6.4s7.5 2.5 7.5 6.4v1H4.5v-1z" fill="#22c55e"/>' +
   "</svg>";
 
+function getPacificDayKey(nowMs = Date.now()) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Los_Angeles",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(new Date(nowMs));
+    const y = parts.find((p) => p.type === "year")?.value || "";
+    const m = parts.find((p) => p.type === "month")?.value || "";
+    const d = parts.find((p) => p.type === "day")?.value || "";
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {}
+  return new Date(nowMs).toISOString().slice(0, 10);
+}
+
+function isAutoEcoActive() {
+  try {
+    const raw = localStorage.getItem("ca_quota_state_v1");
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.ecoActive) return false;
+    return parsed.dayKey === getPacificDayKey();
+  } catch {
+    return false;
+  }
+}
+
 function getFeatureFlag(key, fallback) {
+  if ((key === "gameBadge" || key === "gamePresence") && isAutoEcoActive()) {
+    return false;
+  }
   try {
     const v = localStorage.getItem(`ca_opt_${key}`);
     if (v === null) {
@@ -129,7 +160,8 @@ function initUnreadWatcher() {
   let db;
   try {
     db = initializeFirestore(app, {
-      localCache: memoryLocalCache()
+      localCache: memoryLocalCache(),
+      experimentalAutoDetectLongPolling: true
     });
   } catch {
     db = getFirestore(app);

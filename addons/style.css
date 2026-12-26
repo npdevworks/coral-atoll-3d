@@ -719,16 +719,14 @@ body.kb-open .decoy-warning {
   align-items: flex-start;
   text-align: left;
 }
-.receipt-btn {
-  background: none;
-  border: none;
-  padding: 0;
+.receipt-label {
   color: var(--muted);
   font-size: 0.68rem;
   line-height: 1.2;
-  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.receipt-btn.read { color: #38bdf8; }
+.receipt-label.read { color: #38bdf8; }
 
 .typing-bubble {
   display: inline-flex;
@@ -1042,13 +1040,6 @@ body.kb-open .modal-overlay {
   border-radius: 8px;
 }
 .emoji-pick-btn:hover { background: rgba(255, 255, 255, 0.12); }
-
-.receipt-popover {
-  border-radius: 10px;
-  padding: 7px 11px;
-  font-size: 0.78rem;
-  color: var(--text);
-}
 
 .toast-container {
   position: fixed;
@@ -1680,8 +1671,7 @@ body.camo-mode #connection-banner,
 body.camo-mode #silent-alert-banner,
 body.camo-mode #pinned-bar,
 body.camo-mode #empty-state,
-body.camo-mode .context-bar,
-body.camo-mode #receipt-popover {
+body.camo-mode .context-bar {
   display: none !important;
 }
 body.camo-mode .load-more-wrap {
@@ -1689,24 +1679,41 @@ body.camo-mode .load-more-wrap {
   justify-content: flex-start;
   padding: 2px 8px 4px 42px;
   margin-bottom: 0;
+  min-height: auto;
 }
 body.camo-mode .load-more-btn {
   background: transparent;
   border: none;
   border-radius: 0;
+  box-shadow: none;
   padding: 2px 0;
-  color: #484f58;
+  gap: 0;
+  color: #6e7681;
   font-family: inherit;
   font-size: 0;
+  font-weight: 400;
   cursor: pointer;
+  transition: none;
 }
-body.camo-mode .load-more-btn::before {
+body.camo-mode .load-more-btn:active:not(:disabled) {
+  transform: none;
+  background: transparent;
+}
+body.camo-mode .load-more-btn::before,
+body.camo-mode .load-more-btn.is-loading::before {
   content: "// ... load earlier chunks";
+  width: auto;
+  height: auto;
+  border: none;
+  border-radius: 0;
+  animation: none;
   font-size: 10.5px;
+  font-weight: 400;
   font-style: italic;
-  color: #484f58;
+  color: #6e7681;
 }
-body.camo-mode .load-more-btn:disabled::before {
+body.camo-mode .load-more-btn:disabled::before,
+body.camo-mode .load-more-btn.is-loading::before {
   content: "// ... fetching chunks";
 }
 body.camo-mode .camo-run-btn {
@@ -2042,3 +2049,101 @@ body.camo-mode .msg-row.msg-incoming-pulse .msg-bubble {
 .floating-new-btn.btn-pulse {
   animation: floatingBtnPulse 0.45s ease-out;
 }
+
+/* ==================== LIVE FIREBASE QUOTA CARD ==================== */
+.quota-card {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.quota-card.eco-active {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(120, 53, 15, 0.22);
+}
+.quota-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.quota-card-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.quota-refresh-btn {
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid var(--border);
+  color: var(--text);
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.quota-refresh-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.quota-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.quota-meter-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.quota-meter-vals {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--text);
+}
+.quota-meter-detail {
+  font-size: 0.68rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+.quota-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+.quota-bar-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: #22c55e;
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+.quota-bar-fill.level-ok { background: #22c55e; }
+.quota-bar-fill.level-warn { background: #f59e0b; }
+.quota-bar-fill.level-crit { background: #ef4444; }
+.quota-status-note {
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.quota-card.eco-active .quota-status-note {
+  color: #fde68a;
+  font-weight: 600;
+}
+.pref-group.eco-paused {
+  opacity: 0.55;
+}
+

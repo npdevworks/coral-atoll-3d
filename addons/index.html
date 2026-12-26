@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
-  <link rel="modulepreload" href="./config.js?v=49" />
-  <link rel="modulepreload" href="./app.js?v=49" />
-  <link rel="stylesheet" href="./style.css?v=49" />
+  <link rel="modulepreload" href="./config.js?v=50" />
+  <link rel="modulepreload" href="./app.js?v=50" />
+  <link rel="stylesheet" href="./style.css?v=50" />
   <style>
     html.session-fast-open #view-auth { display: none !important; }
     html.session-fast-open #view-chat.hidden { display: flex !important; }
@@ -463,7 +463,34 @@
         </div>
 
         <div class="pref-section-title" data-i18n="featSectionTitle">⚡ จัดการโควตาและฟีเจอร์เรียลไทม์</div>
-        <div class="pref-group">
+        <div id="quota-status-card" class="quota-card">
+          <div class="quota-card-head">
+            <span class="quota-card-title" data-i18n="quotaCardTitle">📊 โควตา Firebase คงเหลือวันนี้</span>
+            <button id="quota-refresh-btn" class="quota-refresh-btn" type="button" aria-label="Refresh quota" title="Refresh">↻</button>
+          </div>
+          <div class="quota-meter">
+            <div class="quota-meter-row">
+              <span data-i18n="quotaReadsLabel">Reads คงเหลือ</span>
+              <span class="quota-meter-vals tabular">
+                <strong id="quota-reads-pct">—</strong>
+                <small id="quota-reads-detail" class="quota-meter-detail"></small>
+              </span>
+            </div>
+            <div class="quota-bar-track"><div id="quota-reads-bar" class="quota-bar-fill"></div></div>
+          </div>
+          <div class="quota-meter">
+            <div class="quota-meter-row">
+              <span data-i18n="quotaWritesLabel">Writes คงเหลือ</span>
+              <span class="quota-meter-vals tabular">
+                <strong id="quota-writes-pct">—</strong>
+                <small id="quota-writes-detail" class="quota-meter-detail"></small>
+              </span>
+            </div>
+            <div class="quota-bar-track"><div id="quota-writes-bar" class="quota-bar-fill"></div></div>
+          </div>
+          <div id="quota-status-note" class="quota-status-note"></div>
+        </div>
+        <div id="pref-feat-group" class="pref-group">
           <label class="pref-row pref-row-stack">
             <span class="pref-text-col">
               <span data-i18n="featTyping">สถานะ "กำลังพิมพ์..."</span>
@@ -483,7 +510,7 @@
           <label class="pref-row pref-row-stack">
             <span class="pref-text-col">
               <span data-i18n="featReadReceipts">ส่งสถานะ "อ่านแล้ว" (Read Receipt)</span>
-              <small class="pref-note" data-i18n="featReadReceiptsNote">เปิด (ค่าเริ่มต้น): แสดงว่าอ่านข้อความแล้ว หากปิดจะช่วยลด Write เวลาอ่านหลายข้อความ</small>
+              <small class="pref-note" data-i18n="featReadReceiptsNote">เปิด (ค่าเริ่มต้น): แสดงสถานะ ✓✓ อ่านแล้วแบบประหยัด (รวบส่งผ่าน readCursor)</small>
             </span>
             <input id="pref-feat-read" type="checkbox" class="pref-switch" />
           </label>
@@ -606,9 +633,8 @@
     </div>
   </div>
 
-  <div id="receipt-popover" class="floating-popover receipt-popover hidden"></div>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=49"></script>
+  <script type="module" src="./app.js?v=50"></script>
 </body>
 </html>
