@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
-  <link rel="modulepreload" href="./config.js?v=51" />
-  <link rel="modulepreload" href="./app.js?v=51" />
-  <link rel="stylesheet" href="./style.css?v=51" />
+  <link rel="modulepreload" href="./config.js?v=52" />
+  <link rel="modulepreload" href="./app.js?v=52" />
+  <link rel="stylesheet" href="./style.css?v=52" />
   <style>
     html.session-fast-open #view-auth { display: none !important; }
     html.session-fast-open #view-chat.hidden { display: flex !important; }
@@ -463,31 +463,46 @@
         </div>
 
         <div class="pref-section-title" data-i18n="featSectionTitle">⚡ จัดการโควตาและฟีเจอร์เรียลไทม์</div>
-        <div id="quota-status-card" class="quota-card">
+        <div id="quota-status-card" class="quota-card quota-fb-card">
           <div class="quota-card-head">
-            <span class="quota-card-title" data-i18n="quotaCardTitle">📊 โควตา Firebase คงเหลือวันนี้</span>
+            <div class="quota-head-left">
+              <span class="quota-card-title" data-i18n="quotaCardTitle">📊 โควตา Firebase วันนี้</span>
+              <span id="quota-period-label" class="quota-period-pill tabular"></span>
+            </div>
             <button id="quota-refresh-btn" class="quota-refresh-btn" type="button" aria-label="Refresh quota" title="Refresh">↻</button>
           </div>
-          <div class="quota-meter">
-            <div class="quota-meter-row">
-              <span data-i18n="quotaReadsLabel">Reads คงเหลือ</span>
-              <span class="quota-meter-vals tabular">
-                <strong id="quota-reads-pct">—</strong>
-                <small id="quota-reads-detail" class="quota-meter-detail"></small>
+
+          <div class="quota-legend-grid">
+            <button id="quota-toggle-reads" class="quota-legend-item active" type="button" data-series="reads" aria-pressed="true">
+              <span class="quota-legend-label" data-i18n="quotaReadsLabel">Reads</span>
+              <span class="quota-legend-val-row tabular">
+                <span class="quota-check reads" aria-hidden="true">✓</span>
+                <strong id="quota-reads-total" class="quota-val reads">—</strong>
+                <small id="quota-reads-pct" class="quota-rem-pct"></small>
               </span>
-            </div>
-            <div class="quota-bar-track"><div id="quota-reads-bar" class="quota-bar-fill"></div></div>
-          </div>
-          <div class="quota-meter">
-            <div class="quota-meter-row">
-              <span data-i18n="quotaWritesLabel">Writes คงเหลือ</span>
-              <span class="quota-meter-vals tabular">
-                <strong id="quota-writes-pct">—</strong>
-                <small id="quota-writes-detail" class="quota-meter-detail"></small>
+            </button>
+            <button id="quota-toggle-writes" class="quota-legend-item active" type="button" data-series="writes" aria-pressed="true">
+              <span class="quota-legend-label" data-i18n="quotaWritesLabel">Writes</span>
+              <span class="quota-legend-val-row tabular">
+                <span class="quota-check writes" aria-hidden="true">✓</span>
+                <strong id="quota-writes-total" class="quota-val writes">—</strong>
+                <small id="quota-writes-pct" class="quota-rem-pct"></small>
               </span>
-            </div>
-            <div class="quota-bar-track"><div id="quota-writes-bar" class="quota-bar-fill"></div></div>
+            </button>
+            <button id="quota-toggle-deletes" class="quota-legend-item active" type="button" data-series="deletes" aria-pressed="true">
+              <span class="quota-legend-label" data-i18n="quotaDeletesLabel">Deletes</span>
+              <span class="quota-legend-val-row tabular">
+                <span class="quota-check deletes" aria-hidden="true">✓</span>
+                <strong id="quota-deletes-total" class="quota-val deletes">—</strong>
+              </span>
+            </button>
           </div>
+
+          <div class="quota-chart-wrap">
+            <svg id="quota-chart-svg" class="quota-chart-svg" viewBox="0 0 340 144" role="img" aria-label="Firebase daily operations cumulative chart"></svg>
+            <div class="quota-chart-caption" data-i18n="quotaChartCaption">Operations (cumulative • PST)</div>
+          </div>
+
           <div id="quota-status-note" class="quota-status-note"></div>
         </div>
         <div id="pref-feat-group" class="pref-group">
@@ -635,6 +650,6 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=51"></script>
+  <script type="module" src="./app.js?v=52"></script>
 </body>
 </html>

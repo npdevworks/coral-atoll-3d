@@ -1,7 +1,7 @@
 // addons/app.js 
 // Realtime 2-Person Private Chat (Vanilla JS + Firebase v10 ES Modules via CDN)
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=51";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=52";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
@@ -99,9 +99,12 @@ const I18N = {
     btnSleepSnooze: "ปิดเตือนคืนนี้ (ถึง 06:00)",
     sleepSnoozedToast: "ปิดเช็กเผลอหลับจนถึง 06:00 น. แล้ว (คืนพรุ่งนี้เปิดอัตโนมัติ)",
     featSectionTitle: "⚡ จัดการโควตาและฟีเจอร์เรียลไทม์",
-    quotaCardTitle: "📊 โควตา Firebase คงเหลือวันนี้",
-    quotaReadsLabel: "Reads คงเหลือ",
-    quotaWritesLabel: "Writes คงเหลือ",
+    quotaCardTitle: "📊 โควตา Firebase วันนี้",
+    quotaReadsLabel: "Reads",
+    quotaWritesLabel: "Writes",
+    quotaDeletesLabel: "Deletes",
+    quotaChartCaption: "Operations (cumulative • PST)",
+    quotaLeftShort: (p) => `เหลือ ${p}%`,
     quotaRefreshAria: "รีเฟรชโควตา",
     quotaLoading: "กำลังตรวจสอบโควตาจริงจาก Firebase...",
     quotaStatusNormal: (tm) => `ปกติ • เปิดโหมดประหยัดอัตโนมัติเมื่อคงเหลือต่ำกว่า 20% (อัปเดต ${tm})`,
@@ -282,9 +285,12 @@ const I18N = {
     btnSleepSnooze: "Disable tonight (until 06:00)",
     sleepSnoozedToast: "Sleep-guard paused until 06:00 (resets automatically tomorrow night)",
     featSectionTitle: "⚡ Quota & Realtime Features",
-    quotaCardTitle: "📊 Firebase Quota Remaining Today",
-    quotaReadsLabel: "Reads left",
-    quotaWritesLabel: "Writes left",
+    quotaCardTitle: "📊 Billable Metrics",
+    quotaReadsLabel: "Reads",
+    quotaWritesLabel: "Writes",
+    quotaDeletesLabel: "Deletes",
+    quotaChartCaption: "Operations (cumulative • PST)",
+    quotaLeftShort: (p) => `${p}% left`,
     quotaRefreshAria: "Refresh quota",
     quotaLoading: "Checking live Firebase quota...",
     quotaStatusNormal: (tm) => `Normal • Auto Eco Mode activates below 20% remaining (updated ${tm})`,
@@ -798,6 +804,7 @@ const state = {
   })(),
   autoEcoActive: false,
   quotaInfo: null,
+  quotaSeriesVisible: { reads: true, writes: true, deletes: true },
   quotaPollId: null,
   quotaFetchInFlight: false,
   lastQuotaFetchAtMs: 0,
@@ -975,13 +982,17 @@ const els = {
   sleepAwakeBtn: $("sleep-awake-btn"),
   sleepSnoozeBtn: $("sleep-snooze-btn"),
   quotaCard: $("quota-status-card"),
+  quotaPeriodLabel: $("quota-period-label"),
   quotaRefreshBtn: $("quota-refresh-btn"),
+  quotaToggleReads: $("quota-toggle-reads"),
+  quotaToggleWrites: $("quota-toggle-writes"),
+  quotaToggleDeletes: $("quota-toggle-deletes"),
+  quotaReadsTotal: $("quota-reads-total"),
   quotaReadsPct: $("quota-reads-pct"),
-  quotaReadsBar: $("quota-reads-bar"),
-  quotaReadsDetail: $("quota-reads-detail"),
+  quotaWritesTotal: $("quota-writes-total"),
   quotaWritesPct: $("quota-writes-pct"),
-  quotaWritesBar: $("quota-writes-bar"),
-  quotaWritesDetail: $("quota-writes-detail"),
+  quotaDeletesTotal: $("quota-deletes-total"),
+  quotaChartSvg: $("quota-chart-svg"),
   quotaStatusNote: $("quota-status-note"),
   featGroup: $("pref-feat-group"),
   prefFeatTyping: $("pref-feat-typing"),
@@ -1216,14 +1227,209 @@ function syncFeatureTogglesDisabledUI() {
   }
 }
 
-function setQuotaBarVisual(barEl, remainingPct) {
-  if (!barEl) return;
-  const clamped = Math.max(0, Math.min(100, Number(remainingPct) || 0));
-  barEl.style.width = `${clamped.toFixed(1)}%`;
-  barEl.classList.remove("level-ok", "level-warn", "level-crit");
-  if (clamped < QUOTA_ECO_THRESHOLD_PCT) barEl.classList.add("level-crit");
-  else if (clamped < 40) barEl.classList.add("level-warn");
-  else barEl.classList.add("level-ok");
+function formatQuotaDayLabel(dayKey) {
+  if (!dayKey || !/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) return "";
+  const [y, m, d] = dayKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  const mon = dt.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
+  return `${mon} ${d} (PST)`;
+}
+
+function getCurrentPacificHour(nowMs = Date.now()) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Los_Angeles",
+      hour: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(new Date(nowMs));
+    const hh = Number(parts.find((p) => p.type === "hour")?.value || 0);
+    return Math.max(0, Math.min(23, hh));
+  } catch {
+    return 12;
+  }
+}
+
+function svgEl(tag, attrs = {}, text = "") {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    el.setAttribute(k, String(v));
+  }
+  if (text !== "") el.textContent = text;
+  return el;
+}
+
+function renderQuotaChartSvg(q) {
+  const svg = els.quotaChartSvg;
+  if (!svg) return;
+  svg.replaceChildren();
+
+  const W = 340;
+  const H = 144;
+  const left = 34;
+  const right = 330;
+  const top = 14;
+  const bottom = 118;
+  const plotW = right - left;
+  const plotH = bottom - top;
+
+  const readLimit = Number(q?.reads?.limit) || 50000;
+  const writeLimit = Number(q?.writes?.limit) || 20000;
+  const vis = state.quotaSeriesVisible || { reads: true, writes: true, deletes: true };
+
+  const curHour = Number.isFinite(Number(q?.series?.currentHour))
+    ? Math.max(0, Math.min(23, Number(q.series.currentHour)))
+    : getCurrentPacificHour();
+
+  const buildFallbackSeries = (totalVal) => {
+    const arr = new Array(curHour + 1).fill(0);
+    if (curHour === 0) {
+      arr[0] = totalVal;
+    } else {
+      for (let i = 0; i <= curHour; i++) {
+        arr[i] = Math.round((totalVal * i) / curHour);
+      }
+    }
+    return arr;
+  };
+
+  const readsArr = Array.isArray(q?.series?.reads) && q.series.reads.length > 0
+    ? q.series.reads
+    : (q?.reads ? buildFallbackSeries(Number(q.reads.used) || 0) : []);
+  const writesArr = Array.isArray(q?.series?.writes) && q.series.writes.length > 0
+    ? q.series.writes
+    : (q?.writes ? buildFallbackSeries(Number(q.writes.used) || 0) : []);
+  const deletesArr = Array.isArray(q?.series?.deletes) && q.series.deletes.length > 0
+    ? q.series.deletes
+    : (q?.deletes ? buildFallbackSeries(Number(q.deletes.used) || 0) : []);
+
+  const maxData = Math.max(
+    vis.reads && readsArr.length ? readsArr[readsArr.length - 1] : 0,
+    vis.writes && writesArr.length ? writesArr[writesArr.length - 1] : 0,
+    vis.deletes && deletesArr.length ? deletesArr[deletesArr.length - 1] : 0
+  );
+  const yMax = Math.max(readLimit, writeLimit, maxData > readLimit ? Math.ceil((maxData * 1.1) / 10000) * 10000 : readLimit);
+
+  const xOfHour = (h) => left + (Math.max(0, Math.min(23, h)) / 23) * plotW;
+  const yOfVal = (v) => bottom - (Math.max(0, Math.min(yMax, Number(v) || 0)) / yMax) * plotH;
+
+  // Baseline axis + subtle mid grid line
+  svg.appendChild(svgEl("line", { x1: left, y1: bottom, x2: right, y2: bottom, stroke: "#2d333b", "stroke-width": 1 }));
+
+  // Y-axis labels (top max & bottom 0)
+  svg.appendChild(svgEl("text", {
+    x: left - 5, y: top + 3, fill: "#8b949e", "font-size": 8.5, "text-anchor": "end", "font-family": "inherit"
+  }, formatQuotaCount(yMax).replace(/\.0K$/, "K")));
+  svg.appendChild(svgEl("text", {
+    x: left - 5, y: bottom + 3, fill: "#8b949e", "font-size": 8.5, "text-anchor": "end", "font-family": "inherit"
+  }, "0"));
+
+  // Helper: dashed No-cost reference line + right badge (matching Firebase Console)
+  const drawNoCostLine = (limitVal, strokeColor, badgeBg, badgeOffsetY = 0) => {
+    const y = yOfVal(limitVal);
+    svg.appendChild(svgEl("line", {
+      x1: left, y1: y.toFixed(1), x2: right, y2: y.toFixed(1),
+      stroke: strokeColor, "stroke-width": 1, "stroke-dasharray": "3 2.5", opacity: 0.85
+    }));
+    const bw = 34;
+    const bh = 12;
+    const bx = right - bw;
+    const by = Math.max(2, Math.min(bottom - bh - 2, y + badgeOffsetY));
+    svg.appendChild(svgEl("rect", {
+      x: bx, y: by.toFixed(1), width: bw, height: bh, rx: 3, fill: badgeBg
+    }));
+    svg.appendChild(svgEl("text", {
+      x: bx + bw / 2, y: (by + 8.6).toFixed(1), fill: "#ffffff",
+      "font-size": 7.4, "font-weight": 700, "text-anchor": "middle", "font-family": "inherit"
+    }, "No-cost"));
+  };
+
+  if (vis.reads) {
+    drawNoCostLine(readLimit, "#5b8def", "#2563eb", 3);
+  }
+  if (vis.writes) {
+    drawNoCostLine(writeLimit, "#f59e0b", "#b45309", 3);
+  }
+
+  // Helper: plot cumulative polyline + Firebase-style endpoint marker
+  const drawSeriesLine = (arr, color, markerType) => {
+    if (!arr || arr.length === 0) return;
+    const pts = [];
+    for (let h = 0; h < arr.length; h++) {
+      pts.push(`${xOfHour(h).toFixed(1)},${yOfVal(arr[h]).toFixed(1)}`);
+    }
+    if (pts.length === 1) {
+      pts.push(`${xOfHour(0.4).toFixed(1)},${yOfVal(arr[0]).toFixed(1)}`);
+    }
+    svg.appendChild(svgEl("polyline", {
+      points: pts.join(" "),
+      fill: "none",
+      stroke: color,
+      "stroke-width": markerType === "circle" ? 1.6 : 2,
+      "stroke-linejoin": "round",
+      "stroke-linecap": "round"
+    }));
+
+    const lastIdx = arr.length - 1;
+    const lx = xOfHour(lastIdx);
+    const ly = yOfVal(arr[lastIdx]);
+    if (markerType === "square") {
+      svg.appendChild(svgEl("rect", {
+        x: (lx - 2.8).toFixed(1), y: (ly - 2.8).toFixed(1), width: 5.6, height: 5.6, rx: 0.8, fill: color
+      }));
+    } else if (markerType === "diamond") {
+      const r = 3.6;
+      const dPts = `${lx.toFixed(1)},${(ly - r).toFixed(1)} ${(lx + r).toFixed(1)},${ly.toFixed(1)} ${lx.toFixed(1)},${(ly + r).toFixed(1)} ${(lx - r).toFixed(1)},${ly.toFixed(1)}`;
+      svg.appendChild(svgEl("polygon", { points: dPts, fill: color }));
+    } else {
+      svg.appendChild(svgEl("circle", { cx: lx.toFixed(1), cy: ly.toFixed(1), r: 2.6, fill: color }));
+    }
+  };
+
+  if (q && q.reads && q.writes) {
+    if (vis.deletes && deletesArr.length > 0 && deletesArr[deletesArr.length - 1] > 0) {
+      drawSeriesLine(deletesArr, "#ec4899", "circle");
+    }
+    if (vis.writes) {
+      drawSeriesLine(writesArr, "#f59e0b", "diamond");
+    }
+    if (vis.reads) {
+      drawSeriesLine(readsArr, "#5b8def", "square");
+    }
+  }
+
+  // X-axis ticks (PST hours matching Firebase Console)
+  const ticks = [
+    { h: 1, label: "1 AM" },
+    { h: 5, label: "5 AM" },
+    { h: 9, label: "9 AM" },
+    { h: 13, label: "1 PM" },
+    { h: 17, label: "5 PM" },
+    { h: 21, label: "9 PM" }
+  ];
+  for (const tk of ticks) {
+    const tx = xOfHour(tk.h);
+    svg.appendChild(svgEl("line", {
+      x1: tx.toFixed(1), y1: bottom, x2: tx.toFixed(1), y2: bottom + 3, stroke: "#4b5563", "stroke-width": 1
+    }));
+    svg.appendChild(svgEl("text", {
+      x: tx.toFixed(1), y: bottom + 13, fill: "#8b949e", "font-size": 8.2, "text-anchor": "middle", "font-family": "inherit"
+    }, tk.label));
+  }
+}
+
+function syncQuotaLegendButtons() {
+  const vis = state.quotaSeriesVisible || { reads: true, writes: true, deletes: true };
+  const map = [
+    [els.quotaToggleReads, "reads"],
+    [els.quotaToggleWrites, "writes"],
+    [els.quotaToggleDeletes, "deletes"]
+  ];
+  for (const [btn, key] of map) {
+    if (!btn) continue;
+    const on = Boolean(vis[key]);
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
 }
 
 function renderQuotaCard(statusOverride = "", errorDetail = "") {
@@ -1234,23 +1440,30 @@ function renderQuotaCard(statusOverride = "", errorDetail = "") {
 
   els.quotaCard.classList.toggle("eco-active", Boolean(state.autoEcoActive));
   syncFeatureTogglesDisabledUI();
+  syncQuotaLegendButtons();
+
+  if (els.quotaPeriodLabel) {
+    els.quotaPeriodLabel.textContent = formatQuotaDayLabel(hasTodayData ? q.dayKey : todayKey);
+  }
 
   if (statusOverride === "loading" && !hasTodayData) {
-    if (els.quotaReadsPct) els.quotaReadsPct.textContent = "—";
-    if (els.quotaWritesPct) els.quotaWritesPct.textContent = "—";
-    if (els.quotaReadsDetail) els.quotaReadsDetail.textContent = "";
-    if (els.quotaWritesDetail) els.quotaWritesDetail.textContent = "";
+    if (els.quotaReadsTotal) els.quotaReadsTotal.textContent = "—";
+    if (els.quotaWritesTotal) els.quotaWritesTotal.textContent = "—";
+    if (els.quotaDeletesTotal) els.quotaDeletesTotal.textContent = "—";
+    if (els.quotaReadsPct) els.quotaReadsPct.textContent = "";
+    if (els.quotaWritesPct) els.quotaWritesPct.textContent = "";
+    renderQuotaChartSvg(null);
     if (els.quotaStatusNote) els.quotaStatusNote.textContent = t("quotaLoading");
     return;
   }
 
   if (!hasTodayData) {
-    if (els.quotaReadsPct) els.quotaReadsPct.textContent = "—";
-    if (els.quotaWritesPct) els.quotaWritesPct.textContent = "—";
-    if (els.quotaReadsDetail) els.quotaReadsDetail.textContent = "";
-    if (els.quotaWritesDetail) els.quotaWritesDetail.textContent = "";
-    setQuotaBarVisual(els.quotaReadsBar, 0);
-    setQuotaBarVisual(els.quotaWritesBar, 0);
+    if (els.quotaReadsTotal) els.quotaReadsTotal.textContent = "—";
+    if (els.quotaWritesTotal) els.quotaWritesTotal.textContent = "—";
+    if (els.quotaDeletesTotal) els.quotaDeletesTotal.textContent = "—";
+    if (els.quotaReadsPct) els.quotaReadsPct.textContent = "";
+    if (els.quotaWritesPct) els.quotaWritesPct.textContent = "";
+    renderQuotaChartSvg(null);
     if (els.quotaStatusNote) {
       if (statusOverride === "loading") {
         els.quotaStatusNote.textContent = t("quotaLoading");
@@ -1265,16 +1478,15 @@ function renderQuotaCard(statusOverride = "", errorDetail = "") {
 
   const rRem = Math.max(0, Math.min(100, Number(q.reads.remainingPct) || 0));
   const wRem = Math.max(0, Math.min(100, Number(q.writes.remainingPct) || 0));
-  if (els.quotaReadsPct) els.quotaReadsPct.textContent = `${rRem.toFixed(1)}%`;
-  if (els.quotaWritesPct) els.quotaWritesPct.textContent = `${wRem.toFixed(1)}%`;
-  if (els.quotaReadsDetail) {
-    els.quotaReadsDetail.textContent = `${formatQuotaCount(q.reads.used)} / ${formatQuotaCount(q.reads.limit)}`;
-  }
-  if (els.quotaWritesDetail) {
-    els.quotaWritesDetail.textContent = `${formatQuotaCount(q.writes.used)} / ${formatQuotaCount(q.writes.limit)}`;
-  }
-  setQuotaBarVisual(els.quotaReadsBar, rRem);
-  setQuotaBarVisual(els.quotaWritesBar, wRem);
+  const delUsed = Number(q.deletes?.used) || 0;
+
+  if (els.quotaReadsTotal) els.quotaReadsTotal.textContent = formatQuotaCount(q.reads.used);
+  if (els.quotaWritesTotal) els.quotaWritesTotal.textContent = formatQuotaCount(q.writes.used);
+  if (els.quotaDeletesTotal) els.quotaDeletesTotal.textContent = delUsed > 0 ? formatQuotaCount(delUsed) : "0";
+  if (els.quotaReadsPct) els.quotaReadsPct.textContent = t("quotaLeftShort", rRem.toFixed(1));
+  if (els.quotaWritesPct) els.quotaWritesPct.textContent = t("quotaLeftShort", wRem.toFixed(1));
+
+  renderQuotaChartSvg(q);
 
   const tm = q.updatedAt ? formatTimeHM(new Date(q.updatedAt)) : "--:--";
   if (els.quotaStatusNote) {
@@ -1377,6 +1589,8 @@ async function refreshFirebaseQuota(force = false) {
       dayKey: data.dayKey || todayKey,
       reads: data.reads,
       writes: data.writes,
+      deletes: data.deletes || { used: 0, limit: 20000, usedPct: 0, remainingPct: 100 },
+      series: data.series || null,
       minRemainingPct: minRem,
       ecoActive,
       updatedAt: Number(data.updatedAt) || Date.now()
@@ -5765,6 +5979,17 @@ function initEvents() {
       refreshFirebaseQuota(true);
     });
   }
+  [
+    [els.quotaToggleReads, "reads"],
+    [els.quotaToggleWrites, "writes"],
+    [els.quotaToggleDeletes, "deletes"]
+  ].forEach(([btn, key]) => {
+    if (!btn) return;
+    btn.addEventListener("click", () => {
+      state.quotaSeriesVisible[key] = !state.quotaSeriesVisible[key];
+      renderQuotaCard();
+    });
+  });
   els.changeAvatarBtn.addEventListener("click", () => {
     markPickingMedia(true);
     els.avatarInput.click();
