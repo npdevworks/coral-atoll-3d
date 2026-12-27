@@ -1,7 +1,7 @@
 // addons/app.js 
 // Realtime 2-Person Private Chat (Vanilla JS + Firebase v10 ES Modules via CDN)
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=53";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=54";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
@@ -1540,12 +1540,10 @@ function renderStorageChartSvg(st) {
     return node;
   };
 
-  const W = 340;
-  const H = 144;
-  const left = 12;
-  const right = 294;
-  const top = 16;
-  const bottom = 122;
+  const left = 34;
+  const right = 330;
+  const top = 14;
+  const bottom = 118;
   const plotW = right - left;
   const plotH = bottom - top;
 
@@ -1557,43 +1555,45 @@ function renderStorageChartSvg(st) {
     ? seriesObj.egressBytes.map((n) => Math.max(0, Number(n) || 0))
     : [egressUsed];
 
-  const peakVal = Math.max(egressUsed, ...egressArr, 1024 * 1024);
-  const yMax = Math.max(egressLimit * 1.12, peakVal * 1.18);
+  const peakVal = Math.max(egressUsed, ...egressArr);
+  const yMax = Math.max(
+    egressLimit,
+    peakVal > egressLimit ? Math.ceil((peakVal * 1.1) / (256 * 1024 * 1024)) * (256 * 1024 * 1024) : egressLimit
+  );
 
   const xOfHour = (h) => left + (Math.max(0, Math.min(23, h)) / 23) * plotW;
-  const yOfVal = (v) => bottom - (Math.max(0, Math.min(yMax, v)) / yMax) * plotH;
+  const yOfVal = (v) => bottom - (Math.max(0, Math.min(yMax, Number(v) || 0)) / yMax) * plotH;
 
-  // Horizontal grid lines
-  const gridSteps = [0, 0.25, 0.5, 0.75, 1];
-  for (const frac of gridSteps) {
-    const gy = top + frac * plotH;
-    svg.appendChild(svgEl("line", {
-      x1: left, y1: gy.toFixed(1), x2: right, y2: gy.toFixed(1),
-      stroke: frac === 1 ? "rgba(148,163,184,0.28)" : "rgba(148,163,184,0.1)",
-      "stroke-width": 1
-    }));
-  }
+  // Baseline axis
+  svg.appendChild(svgEl("line", {
+    x1: left, y1: bottom, x2: right, y2: bottom, stroke: "rgba(148,163,184,0.28)", "stroke-width": 1
+  }));
 
-  // No-cost 1 GB/day dashed reference line
+  // Y-axis labels on the left (top max & bottom 0)
+  const topLabel = yMax === ONE_GB_BYTES ? "1 GB" : formatBytes(yMax);
+  svg.appendChild(svgEl("text", {
+    x: left - 5, y: top + 3, fill: "#8b949e", "font-size": 8.5, "text-anchor": "end", "font-family": "inherit"
+  }, topLabel));
+  svg.appendChild(svgEl("text", {
+    x: left - 5, y: bottom + 3, fill: "#8b949e", "font-size": 8.5, "text-anchor": "end", "font-family": "inherit"
+  }, "0"));
+
+  // Dashed No-cost reference line + solid No-cost pill on the right (matching Billable Metrics)
   const refY = yOfVal(egressLimit);
   svg.appendChild(svgEl("line", {
     x1: left, y1: refY.toFixed(1), x2: right, y2: refY.toFixed(1),
-    stroke: "#14b8a6", "stroke-width": 1.1, "stroke-dasharray": "4,3", opacity: 0.75
+    stroke: "#14b8a6", "stroke-width": 1, "stroke-dasharray": "3 2.5", opacity: 0.85
   }));
-  const pillW = 36;
-  const pillX = right + 4;
+  const bw = 34;
+  const bh = 12;
+  const bx = right - bw;
+  const by = Math.max(2, Math.min(bottom - bh - 2, refY + 4));
   svg.appendChild(svgEl("rect", {
-    x: pillX, y: (refY - 7).toFixed(1), width: pillW, height: 14, rx: 3,
-    fill: "rgba(20, 184, 166, 0.2)", stroke: "rgba(20, 184, 166, 0.5)", "stroke-width": 0.7
+    x: bx, y: by.toFixed(1), width: bw, height: bh, rx: 3, fill: "#0d9488"
   }));
   svg.appendChild(svgEl("text", {
-    x: pillX + pillW / 2, y: (refY + 3).toFixed(1), fill: "#5eead4",
-    "font-size": 8.5, "font-weight": 700, "text-anchor": "middle", "font-family": "inherit"
-  }, "1 GB"));
-
-  svg.appendChild(svgEl("text", {
-    x: right - 2, y: Math.max(10, refY - 5).toFixed(1), fill: "#5eead4",
-    "font-size": 8, "text-anchor": "end", "font-family": "inherit", opacity: 0.9
+    x: bx + bw / 2, y: (by + 8.5).toFixed(1), fill: "#ffffff",
+    "font-size": 7.2, "font-weight": 700, "text-anchor": "middle", "font-family": "inherit"
   }, "No-cost"));
 
   if (st && st.egress) {
@@ -1612,7 +1612,7 @@ function renderStorageChartSvg(st) {
     const lastIdx = egressArr.length - 1;
     const lx = xOfHour(lastIdx);
     const ly = yOfVal(egressArr[lastIdx]);
-    svg.appendChild(svgEl("circle", { cx: lx.toFixed(1), cy: ly.toFixed(1), r: 3, fill: "#14b8a6" }));
+    svg.appendChild(svgEl("circle", { cx: lx.toFixed(1), cy: ly.toFixed(1), r: 2.8, fill: "#14b8a6" }));
   }
 
   const ticks = [
@@ -1728,7 +1728,8 @@ async function refreshFirebaseQuota(force = false) {
   }
 
   const now = Date.now();
-  if (!force && state.lastQuotaFetchAtMs > 0 && (now - state.lastQuotaFetchAtMs) < QUOTA_POLL_INTERVAL_MS) {
+  const hasStorageField = Boolean(state.quotaInfo && state.quotaInfo.storage);
+  if (!force && hasStorageField && state.lastQuotaFetchAtMs > 0 && (now - state.lastQuotaFetchAtMs) < QUOTA_POLL_INTERVAL_MS) {
     renderQuotaCard();
     return state.quotaInfo;
   }

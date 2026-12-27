@@ -2052,8 +2052,8 @@ body.camo-mode .msg-row.msg-incoming-pulse .msg-bubble {
 
 /* ==================== LIVE FIREBASE QUOTA CARD (FIREBASE CONSOLE STYLE) ==================== */
 .quota-card {
-  background: #171a21;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: #14223b;
+  border: 1px solid rgba(148, 163, 184, 0.2);
   border-radius: 12px;
   padding: 11px 12px;
   margin-bottom: 10px;
@@ -2063,7 +2063,7 @@ body.camo-mode .msg-row.msg-incoming-pulse .msg-bubble {
 }
 .quota-card.eco-active {
   border-color: rgba(245, 158, 11, 0.7);
-  background: linear-gradient(180deg, rgba(120, 53, 15, 0.28), #171a21);
+  background: linear-gradient(180deg, rgba(120, 53, 15, 0.28), #14223b);
 }
 .quota-card-head {
   display: flex;
@@ -2120,8 +2120,8 @@ body.camo-mode .msg-row.msg-incoming-pulse .msg-bubble {
 .quota-legend-item {
   appearance: none;
   -webkit-appearance: none;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(148, 163, 184, 0.12);
+  background: rgba(11, 18, 32, 0.45);
+  border: 1px solid rgba(148, 163, 184, 0.14);
   border-radius: 9px;
   padding: 6px 7px;
   display: flex;
@@ -2209,8 +2209,8 @@ body.camo-mode .msg-row.msg-incoming-pulse .msg-bubble {
   width: 100%;
 }
 .quota-chart-wrap {
-  background: #12151b;
-  border: 1px solid rgba(148, 163, 184, 0.12);
+  background: #0d1729;
+  border: 1px solid rgba(148, 163, 184, 0.14);
   border-radius: 10px;
   padding: 8px 6px 5px;
 }
