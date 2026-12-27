@@ -2176,6 +2176,21 @@ body.camo-mode .msg-row.msg-incoming-pulse .msg-bubble {
   background: #ec4899;
   border: 1.5px solid #ec4899;
 }
+.quota-check.stored {
+  background: #8b5cf6;
+  border: 1.5px solid #8b5cf6;
+}
+.quota-check.download {
+  background: #14b8a6;
+  border: 1.5px solid #14b8a6;
+}
+.quota-check.ops {
+  background: #f59e0b;
+  border: 1.5px solid #f59e0b;
+}
+.quota-legend-item.static {
+  cursor: default;
+}
 .quota-val {
   font-size: 0.9rem;
   font-weight: 700;
@@ -2184,6 +2199,9 @@ body.camo-mode .msg-row.msg-incoming-pulse .msg-bubble {
 .quota-val.reads { color: #60a5fa; }
 .quota-val.writes { color: #fbbf24; }
 .quota-val.deletes { color: #f472b6; }
+.quota-val.stored { color: #a78bfa; }
+.quota-val.download { color: #2dd4bf; }
+.quota-val.ops { color: #fbbf24; }
 .quota-rem-pct {
   font-size: 0.64rem;
   color: #94a3b8;

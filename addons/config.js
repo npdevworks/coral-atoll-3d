@@ -26,16 +26,18 @@ export const CHAT_SETTINGS = {
   heartbeatIntervalMs: 180000,      // ส่ง heartbeat ทุก 3 นาที (เมื่อเปิดใช้)
   offlineThresholdMs: 240000,       // เกิน 4 นาทีถือว่าออฟไลน์
   typingTimeoutMs: 2000,            // หยุดพิมพ์เกิน 2 วินาทีให้เคลียร์สถานะกำลังพิมพ์
-  maxImageDimension: 1280,
-  maxImageBytes: 500 * 1024,
-  maxAvatarDimension: 320,
-  maxAvatarBytes: 150 * 1024,
-  maxFileBytes: 10 * 1024 * 1024,
+  maxImageDimension: 1920,
+  maxImageBytes: 1500 * 1024,
+  maxAvatarDimension: 400,
+  maxAvatarBytes: 250 * 1024,
+  maxFileBytes: 25 * 1024 * 1024,
+  maxVideoBytes: 25 * 1024 * 1024,
   maxVoiceSeconds: 120,
   quickEscapeWindowMs: 350,
   quickEscapeGraceMs: 1500,
   allowedFileExtensions: [
-    ".pdf", ".txt", ".zip", ".png", ".jpg", ".jpeg", ".webp"
+    ".pdf", ".txt", ".zip", ".png", ".jpg", ".jpeg", ".webp",
+    ".mp4", ".mov", ".m4v", ".webm"
   ],
   reactions: ["👍", "❤️", "😂", "😮", "😢", "🔥"],
   defaultFeatures: {

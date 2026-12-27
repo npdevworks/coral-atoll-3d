@@ -1,7 +1,7 @@
 // addons/app.js 
 // Realtime 2-Person Private Chat (Vanilla JS + Firebase v10 ES Modules via CDN)
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=52";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=53";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
@@ -112,6 +112,13 @@ const I18N = {
     quotaStatusUnavailable: "ยังไม่ได้ตั้งค่า /quota หรือสิทธิ์ Monitoring Viewer บน Cloudflare/GCP",
     quotaEcoActivatedToast: "⚡ โควตาคงเหลือต่ำกว่า 20% — เปิดโหมดประหยัดอัตโนมัติแล้ว",
     quotaEcoRestoredToast: "✅ รอบโควตาใหม่พร้อมแล้ว — คืนค่าฟีเจอร์ปกติอัตโนมัติ",
+    storageCardTitle: "📦 พื้นที่เก็บไฟล์ Storage",
+    storageStoredLabel: "Stored",
+    storageDownloadLabel: "Download",
+    storageOpsLabel: "Requests",
+    storageChartCaption: "Download today (cumulative • PST)",
+    storageStatusNormal: (tm) => `ฟรี 5 GB เก็บไฟล์ • 1 GB/วัน ดาวน์โหลด (อัปเดต ${tm})`,
+    storageStatusUnavailable: "อัปเดตโค้ด Cloudflare Worker เพื่อแสดงกราฟ Storage Usage",
     featTyping: "สถานะ \"กำลังพิมพ์...\"",
     featTypingNote: "ปิด (แนะนำ): ประหยัด Write/Read มากที่สุด ฝั่งตรงข้ามแค่ไม่เห็นว่ากำลังพิมพ์",
     featHeartbeat: "อัปเดตออนไลน์ต่อเนื่อง (Heartbeat)",
@@ -167,6 +174,7 @@ const I18N = {
     replyTo: (name) => `ตอบกลับ ${name}`,
     me: "คุณ",
     typeImage: "🖼 รูปภาพ",
+    typeVideo: "🎬 วิดีโอ",
     typeFile: "📎 ไฟล์แนบ",
     typeAudio: "🎤 ข้อความเสียง",
     today: "วันนี้",
@@ -178,8 +186,9 @@ const I18N = {
     errInvalidRoomCode: "กรุณากรอกรหัสห้อง 6–24 ตัวอักษร (A-Z, 0-9, -)",
     errRoomNotFound: "ไม่พบห้องแชตตามรหัสนี้",
     errRoomFull: "ห้องนี้มีสมาชิกครบ 2 คนแล้ว ไม่สามารถเข้าร่วมได้",
-    errFileType: "ไม่อนุญาตไฟล์นามสกุลนี้ (รองรับ .pdf, .txt, .zip, .png, .jpg, .jpeg, .webp)",
-    errFileSize: "ไฟล์มีขนาดเกิน 10MB",
+    errFileType: "ไม่อนุญาตไฟล์นามสกุลนี้ (รองรับรูป, วิดีโอ .mp4/.mov/.webm, .pdf, .txt, .zip)",
+    errFileSize: "ไฟล์มีขนาดเกิน 25MB",
+    errVideoSize: "วิดีโอมีขนาดเกิน 25MB",
     errMicDenied: "ไม่ได้รับสิทธิ์ใช้ไมโครโฟน กรุณาอนุญาตในเบราว์เซอร์",
     errMicUnsupported: "เบราว์เซอร์นี้ไม่รองรับการอัดเสียง",
     errUploadFailed: "อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองใหม่หรือตรวจสิทธิ์ Storage",
@@ -298,6 +307,13 @@ const I18N = {
     quotaStatusUnavailable: "Quota endpoint (/quota) or Monitoring Viewer role not configured yet",
     quotaEcoActivatedToast: "⚡ Quota below 20% — Auto Eco Mode activated",
     quotaEcoRestoredToast: "✅ Daily quota reset — Normal features restored",
+    storageCardTitle: "📦 Firebase Storage",
+    storageStoredLabel: "Stored",
+    storageDownloadLabel: "Download",
+    storageOpsLabel: "Requests",
+    storageChartCaption: "Download today (cumulative • PST)",
+    storageStatusNormal: (tm) => `No-cost 5 GB stored • 1 GB/day download (updated ${tm})`,
+    storageStatusUnavailable: "Update Cloudflare Worker to view Storage Usage chart",
     featTyping: "Typing indicator",
     featTypingNote: "OFF (Recommended): Saves the most Writes/Reads; partner just won't see 'Typing...'",
     featHeartbeat: "Periodic online heartbeat",
@@ -353,6 +369,7 @@ const I18N = {
     replyTo: (name) => `Replying to ${name}`,
     me: "You",
     typeImage: "🖼 Photo",
+    typeVideo: "🎬 Video",
     typeFile: "📎 Attachment",
     typeAudio: "🎤 Voice note",
     today: "Today",
@@ -364,8 +381,9 @@ const I18N = {
     errInvalidRoomCode: "Enter a room code of 6–24 characters (A-Z, 0-9, -)",
     errRoomNotFound: "Room not found",
     errRoomFull: "This room already has 2 members",
-    errFileType: "Unsupported file type (allowed: .pdf, .txt, .zip, .png, .jpg, .jpeg, .webp)",
-    errFileSize: "File exceeds 10MB limit",
+    errFileType: "Unsupported file type (allowed: photos, videos .mp4/.mov/.webm, .pdf, .txt, .zip)",
+    errFileSize: "File exceeds 25MB limit",
+    errVideoSize: "Video exceeds 25MB limit",
     errMicDenied: "Microphone permission denied",
     errMicUnsupported: "Voice recording is not supported in this browser",
     errUploadFailed: "Upload failed. Please retry or check Storage rules.",
@@ -928,6 +946,7 @@ const els = {
 
   contextBarAttach: $("context-bar-attach"),
   attachPreviewImg: $("attach-preview-img"),
+  attachPreviewVideo: $("attach-preview-video"),
   attachFileIcon: $("attach-file-icon"),
   attachPreviewName: $("attach-preview-name"),
   attachPreviewSize: $("attach-preview-size"),
@@ -994,6 +1013,16 @@ const els = {
   quotaDeletesTotal: $("quota-deletes-total"),
   quotaChartSvg: $("quota-chart-svg"),
   quotaStatusNote: $("quota-status-note"),
+  storageCard: $("storage-quota-card"),
+  storagePeriodLabel: $("storage-period-label"),
+  storageRefreshBtn: $("storage-refresh-btn"),
+  storageStoredTotal: $("storage-stored-total"),
+  storageStoredPct: $("storage-stored-pct"),
+  storageEgressTotal: $("storage-egress-total"),
+  storageEgressPct: $("storage-egress-pct"),
+  storageOpsTotal: $("storage-ops-total"),
+  storageChartSvg: $("storage-chart-svg"),
+  storageStatusNote: $("storage-status-note"),
   featGroup: $("pref-feat-group"),
   prefFeatTyping: $("pref-feat-typing"),
   prefFeatHeartbeat: $("pref-feat-heartbeat"),
@@ -1494,6 +1523,155 @@ function renderQuotaCard(statusOverride = "", errorDetail = "") {
       ? t("quotaStatusEco", tm)
       : t("quotaStatusNormal", tm);
   }
+  renderStorageCard(statusOverride);
+}
+
+function renderStorageChartSvg(st) {
+  const svg = els.storageChartSvg;
+  if (!svg) return;
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+  const svgEl = (tag, attrs = {}, textContent = null) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      node.setAttribute(k, String(v));
+    }
+    if (textContent !== null) node.textContent = String(textContent);
+    return node;
+  };
+
+  const W = 340;
+  const H = 144;
+  const left = 12;
+  const right = 294;
+  const top = 16;
+  const bottom = 122;
+  const plotW = right - left;
+  const plotH = bottom - top;
+
+  const ONE_GB_BYTES = 1024 * 1024 * 1024;
+  const egressLimit = Number(st?.egress?.limit) || ONE_GB_BYTES;
+  const egressUsed = Number(st?.egress?.used) || 0;
+  const seriesObj = st?.series || {};
+  const egressArr = Array.isArray(seriesObj.egressBytes) && seriesObj.egressBytes.length > 0
+    ? seriesObj.egressBytes.map((n) => Math.max(0, Number(n) || 0))
+    : [egressUsed];
+
+  const peakVal = Math.max(egressUsed, ...egressArr, 1024 * 1024);
+  const yMax = Math.max(egressLimit * 1.12, peakVal * 1.18);
+
+  const xOfHour = (h) => left + (Math.max(0, Math.min(23, h)) / 23) * plotW;
+  const yOfVal = (v) => bottom - (Math.max(0, Math.min(yMax, v)) / yMax) * plotH;
+
+  // Horizontal grid lines
+  const gridSteps = [0, 0.25, 0.5, 0.75, 1];
+  for (const frac of gridSteps) {
+    const gy = top + frac * plotH;
+    svg.appendChild(svgEl("line", {
+      x1: left, y1: gy.toFixed(1), x2: right, y2: gy.toFixed(1),
+      stroke: frac === 1 ? "rgba(148,163,184,0.28)" : "rgba(148,163,184,0.1)",
+      "stroke-width": 1
+    }));
+  }
+
+  // No-cost 1 GB/day dashed reference line
+  const refY = yOfVal(egressLimit);
+  svg.appendChild(svgEl("line", {
+    x1: left, y1: refY.toFixed(1), x2: right, y2: refY.toFixed(1),
+    stroke: "#14b8a6", "stroke-width": 1.1, "stroke-dasharray": "4,3", opacity: 0.75
+  }));
+  const pillW = 36;
+  const pillX = right + 4;
+  svg.appendChild(svgEl("rect", {
+    x: pillX, y: (refY - 7).toFixed(1), width: pillW, height: 14, rx: 3,
+    fill: "rgba(20, 184, 166, 0.2)", stroke: "rgba(20, 184, 166, 0.5)", "stroke-width": 0.7
+  }));
+  svg.appendChild(svgEl("text", {
+    x: pillX + pillW / 2, y: (refY + 3).toFixed(1), fill: "#5eead4",
+    "font-size": 8.5, "font-weight": 700, "text-anchor": "middle", "font-family": "inherit"
+  }, "1 GB"));
+
+  svg.appendChild(svgEl("text", {
+    x: right - 2, y: Math.max(10, refY - 5).toFixed(1), fill: "#5eead4",
+    "font-size": 8, "text-anchor": "end", "font-family": "inherit", opacity: 0.9
+  }, "No-cost"));
+
+  if (st && st.egress) {
+    const pts = egressArr.map((v, i) => `${xOfHour(i).toFixed(1)},${yOfVal(v).toFixed(1)}`);
+    if (pts.length === 1) {
+      pts.push(`${xOfHour(0.4).toFixed(1)},${yOfVal(egressArr[0]).toFixed(1)}`);
+    }
+    svg.appendChild(svgEl("polyline", {
+      points: pts.join(" "),
+      fill: "none",
+      stroke: "#14b8a6",
+      "stroke-width": 2,
+      "stroke-linejoin": "round",
+      "stroke-linecap": "round"
+    }));
+    const lastIdx = egressArr.length - 1;
+    const lx = xOfHour(lastIdx);
+    const ly = yOfVal(egressArr[lastIdx]);
+    svg.appendChild(svgEl("circle", { cx: lx.toFixed(1), cy: ly.toFixed(1), r: 3, fill: "#14b8a6" }));
+  }
+
+  const ticks = [
+    { h: 1, label: "1 AM" },
+    { h: 5, label: "5 AM" },
+    { h: 9, label: "9 AM" },
+    { h: 13, label: "1 PM" },
+    { h: 17, label: "5 PM" },
+    { h: 21, label: "9 PM" }
+  ];
+  for (const tk of ticks) {
+    const tx = xOfHour(tk.h);
+    svg.appendChild(svgEl("line", {
+      x1: tx.toFixed(1), y1: bottom, x2: tx.toFixed(1), y2: bottom + 3, stroke: "#4b5563", "stroke-width": 1
+    }));
+    svg.appendChild(svgEl("text", {
+      x: tx.toFixed(1), y: bottom + 13, fill: "#8b949e", "font-size": 8.2, "text-anchor": "middle", "font-family": "inherit"
+    }, tk.label));
+  }
+}
+
+function renderStorageCard(statusOverride = "") {
+  if (!els.storageCard) return;
+  const q = state.quotaInfo;
+  const todayKey = getPacificDayKey();
+  const st = q && q.dayKey === todayKey ? q.storage : null;
+
+  if (els.storagePeriodLabel) {
+    els.storagePeriodLabel.textContent = formatQuotaDayLabel(st ? q.dayKey : todayKey);
+  }
+
+  if (!st || !st.stored || !st.egress) {
+    if (els.storageStoredTotal) els.storageStoredTotal.textContent = "—";
+    if (els.storageStoredPct) els.storageStoredPct.textContent = "";
+    if (els.storageEgressTotal) els.storageEgressTotal.textContent = "—";
+    if (els.storageEgressPct) els.storageEgressPct.textContent = "";
+    if (els.storageOpsTotal) els.storageOpsTotal.textContent = "—";
+    renderStorageChartSvg(null);
+    if (els.storageStatusNote) {
+      els.storageStatusNote.textContent = statusOverride === "loading"
+        ? t("quotaLoading")
+        : t("storageStatusUnavailable");
+    }
+    return;
+  }
+
+  const sRem = Math.max(0, Math.min(100, Number(st.stored.remainingPct) || 0));
+  const eRem = Math.max(0, Math.min(100, Number(st.egress.remainingPct) || 0));
+  if (els.storageStoredTotal) els.storageStoredTotal.textContent = formatBytes(Number(st.stored.used) || 0);
+  if (els.storageStoredPct) els.storageStoredPct.textContent = t("quotaLeftShort", sRem.toFixed(1));
+  if (els.storageEgressTotal) els.storageEgressTotal.textContent = formatBytes(Number(st.egress.used) || 0);
+  if (els.storageEgressPct) els.storageEgressPct.textContent = t("quotaLeftShort", eRem.toFixed(1));
+  if (els.storageOpsTotal) els.storageOpsTotal.textContent = formatQuotaCount(Number(st.ops?.used) || 0);
+
+  renderStorageChartSvg(st);
+  const tm = q.updatedAt ? formatTimeHM(new Date(q.updatedAt)) : "--:--";
+  if (els.storageStatusNote) {
+    els.storageStatusNote.textContent = t("storageStatusNormal", tm);
+  }
 }
 
 function applyAutoEcoState(nextEcoActive, announce = false) {
@@ -1557,8 +1735,10 @@ async function refreshFirebaseQuota(force = false) {
 
   state.quotaFetchInFlight = true;
   if (els.quotaRefreshBtn) els.quotaRefreshBtn.disabled = true;
+  if (els.storageRefreshBtn) els.storageRefreshBtn.disabled = true;
   if (!state.quotaInfo || state.quotaInfo.dayKey !== todayKey) {
     renderQuotaCard("loading");
+    renderStorageCard("loading");
   }
 
   try {
@@ -1576,6 +1756,7 @@ async function refreshFirebaseQuota(force = false) {
         ? `HTTP ${res ? res.status : 0}: ${String(data.error).slice(0, 140)}`
         : (res ? `HTTP ${res.status}` : "Network error");
       renderQuotaCard("unavailable", detail);
+      renderStorageCard("unavailable");
       return null;
     }
 
@@ -1590,6 +1771,7 @@ async function refreshFirebaseQuota(force = false) {
       reads: data.reads,
       writes: data.writes,
       deletes: data.deletes || { used: 0, limit: 20000, usedPct: 0, remainingPct: 100 },
+      storage: data.storage || null,
       series: data.series || null,
       minRemainingPct: minRem,
       ecoActive,
@@ -1603,10 +1785,12 @@ async function refreshFirebaseQuota(force = false) {
     return snapshot;
   } catch (err) {
     renderQuotaCard("unavailable", err && err.message ? String(err.message).slice(0, 120) : "Fetch failed");
+    renderStorageCard("unavailable");
     return null;
   } finally {
     state.quotaFetchInFlight = false;
     if (els.quotaRefreshBtn) els.quotaRefreshBtn.disabled = false;
+    if (els.storageRefreshBtn) els.storageRefreshBtn.disabled = false;
   }
 }
 
@@ -1886,7 +2070,8 @@ function isEmptyEscapeTarget(target) {
     "select",
     "label",
     "img",
-    "audio"
+    "audio",
+    "video"
   ].join(",");
   return !target.closest(blockedSelector);
 }
@@ -3161,6 +3346,8 @@ function buildCamoPeekText(msg, isMe) {
   let body = "";
   if (msg.type === "image") {
     body = msg.text ? `[ph] ${msg.text}` : "[ph]";
+  } else if (msg.type === "video") {
+    body = msg.text ? `[vid] ${msg.text}` : "[vid]";
   } else if (msg.type === "file") {
     body = msg.text ? `[file:${msg.fileName || "bin"}] ${msg.text}` : `[file:${msg.fileName || "bin"}]`;
   } else if (msg.type === "audio") {
@@ -3225,6 +3412,17 @@ function buildCamoCodeLine(msg, isMe) {
         makeTok("cp", `, 0x${hex4});`)
       );
     }
+    return wrap;
+  }
+
+  if (msg.type === "video") {
+    wrap.append(
+      makeTok("ck", isMe ? "  await " : "  const "),
+      makeTok("cf", isMe ? "streamVid" : "readVid"),
+      makeTok("cp", "("),
+      makeTok("cm", "[vid]"),
+      makeTok("cp", `, 0x${hex4});`)
+    );
     return wrap;
   }
 
@@ -3621,6 +3819,21 @@ function buildMessageRow(msg, serverDate) {
 
       card.append(iconBox, info, dl);
       realContent.appendChild(card);
+
+      if (msg.text) {
+        const cap = document.createElement("div");
+        cap.className = "msg-caption";
+        cap.textContent = msg.text;
+        realContent.appendChild(cap);
+      }
+    } else if (msg.type === "video" && msg.mediaUrl && isSafeUrl(msg.mediaUrl)) {
+      const vid = document.createElement("video");
+      vid.className = "msg-video";
+      vid.src = msg.mediaUrl;
+      vid.controls = true;
+      vid.playsInline = true;
+      vid.preload = "metadata";
+      realContent.appendChild(vid);
 
       if (msg.text) {
         const cap = document.createElement("div");
@@ -4067,6 +4280,7 @@ function jumpToMessage(msgId) {
 // ==================== REPLY, REACT, EDIT, UNSEND ====================
 function snippetForMsg(msg) {
   if (msg.type === "image") return msg.text ? `${t("typeImage")}: ${msg.text}` : t("typeImage");
+  if (msg.type === "video") return msg.text ? `${t("typeVideo")}: ${msg.text}` : t("typeVideo");
   if (msg.type === "file") return `${t("typeFile")}: ${msg.fileName || ""}`;
   if (msg.type === "audio") return t("typeAudio");
   return (msg.text || "").slice(0, 80);
@@ -4250,7 +4464,7 @@ function renderMediaGallery() {
   els.mediaGallery.replaceChildren();
   const all = getCombinedMessages().filter((m) => !m.deleted && m.mediaUrl && isSafeUrl(m.mediaUrl)).reverse();
   const images = all.filter((m) => m.type === "image");
-  const files = all.filter((m) => m.type === "file" || m.type === "audio");
+  const files = all.filter((m) => m.type === "file" || m.type === "audio" || m.type === "video");
 
   if (images.length === 0 && files.length === 0) {
     const empty = document.createElement("div");
@@ -4291,12 +4505,12 @@ function renderMediaGallery() {
       a.target = "_blank";
       a.rel = "noopener noreferrer";
       const icon = document.createElement("span");
-      icon.textContent = fm.type === "audio" ? "🎤" : "📄";
+      icon.textContent = fm.type === "audio" ? "🎤" : (fm.type === "video" ? "🎬" : "📄");
       const meta = document.createElement("div");
       meta.className = "media-file-meta";
       const title = document.createElement("div");
       title.className = "media-file-title";
-      title.textContent = fm.fileName || (fm.type === "audio" ? t("typeAudio") : "file");
+      title.textContent = fm.fileName || (fm.type === "audio" ? t("typeAudio") : (fm.type === "video" ? t("typeVideo") : "file"));
       const sub = document.createElement("div");
       sub.className = "media-file-sub tabular";
       sub.textContent = fm.type === "audio"
@@ -4431,6 +4645,11 @@ function clearPendingAttachment() {
   els.contextBarAttach.classList.add("hidden");
   if (window.__syncComposerActionBtn) window.__syncComposerActionBtn();
   els.attachPreviewImg.classList.add("hidden");
+  if (els.attachPreviewVideo) {
+    els.attachPreviewVideo.pause();
+    els.attachPreviewVideo.removeAttribute("src");
+    els.attachPreviewVideo.classList.add("hidden");
+  }
   els.attachFileIcon.classList.add("hidden");
   if (els.imageInput) els.imageInput.value = "";
   if (els.fileInput) els.fileInput.value = "";
@@ -4442,12 +4661,18 @@ function isPickedImageFile(file) {
   return /\.(png|jpe?g|webp|gif|heic|heif)$/i.test(file.name || "");
 }
 
+function isPickedVideoFile(file) {
+  if (!file) return false;
+  if (file.type && file.type.toLowerCase().startsWith("video/")) return true;
+  return /\.(mp4|mov|m4v|webm)$/i.test(file.name || "");
+}
+
 async function handleImagePicked(file) {
   if (!file) return;
   cancelEdit();
   try {
-    const imgMaxDim = Math.min(CHAT_SETTINGS.maxImageDimension || FIRESTORE_INLINE_MAX_IMAGE_DIM, FIRESTORE_INLINE_MAX_IMAGE_DIM);
-    const imgMaxBytes = Math.min(CHAT_SETTINGS.maxImageBytes || FIRESTORE_INLINE_MAX_IMAGE_BYTES, FIRESTORE_INLINE_MAX_IMAGE_BYTES);
+    const imgMaxDim = CHAT_SETTINGS.maxImageDimension || 1920;
+    const imgMaxBytes = CHAT_SETTINGS.maxImageBytes || 1500 * 1024;
     const compressed = await compressImageFile(file, imgMaxDim, imgMaxBytes);
     clearPendingAttachment();
     const previewUrl = URL.createObjectURL(compressed);
@@ -4463,6 +4688,7 @@ async function handleImagePicked(file) {
     };
     els.attachPreviewImg.src = previewUrl;
     els.attachPreviewImg.classList.remove("hidden");
+    if (els.attachPreviewVideo) els.attachPreviewVideo.classList.add("hidden");
     els.attachFileIcon.classList.add("hidden");
     els.attachPreviewName.textContent = state.pendingAttachment.fileName;
     els.attachPreviewSize.textContent = formatBytes(compressed.size);
@@ -4473,10 +4699,47 @@ async function handleImagePicked(file) {
   }
 }
 
+function handleVideoPicked(file) {
+  if (!file) return;
+  cancelEdit();
+  const maxVidBytes = CHAT_SETTINGS.maxVideoBytes || CHAT_SETTINGS.maxFileBytes || 25 * 1024 * 1024;
+  if (file.size > maxVidBytes) {
+    showToast(t("errVideoSize"), true);
+    if (els.fileInput) els.fileInput.value = "";
+    return;
+  }
+  clearPendingAttachment();
+  const previewUrl = URL.createObjectURL(file);
+  state.pendingAttachment = {
+    kind: "video",
+    blob: file,
+    fileName: file.name || `video_${Date.now()}.mp4`,
+    fileSize: file.size,
+    mimeType: file.type || "video/mp4",
+    previewUrl
+  };
+  els.attachPreviewImg.classList.add("hidden");
+  if (els.attachPreviewVideo) {
+    els.attachPreviewVideo.src = previewUrl;
+    els.attachPreviewVideo.classList.remove("hidden");
+    els.attachFileIcon.classList.add("hidden");
+  } else {
+    els.attachFileIcon.classList.remove("hidden");
+  }
+  els.attachPreviewName.textContent = state.pendingAttachment.fileName;
+  els.attachPreviewSize.textContent = formatBytes(file.size);
+  els.contextBarAttach.classList.remove("hidden");
+  if (window.__syncComposerActionBtn) window.__syncComposerActionBtn();
+}
+
 function handleFilePicked(file) {
   if (!file) return;
   if (isPickedImageFile(file)) {
     handleImagePicked(file);
+    return;
+  }
+  if (isPickedVideoFile(file)) {
+    handleVideoPicked(file);
     return;
   }
   cancelEdit();
@@ -4486,8 +4749,8 @@ function handleFilePicked(file) {
     if (els.fileInput) els.fileInput.value = "";
     return;
   }
-  const maxInlineFileBytes = Math.min(CHAT_SETTINGS.maxFileBytes || FIRESTORE_INLINE_MAX_MEDIA_BYTES, FIRESTORE_INLINE_MAX_MEDIA_BYTES);
-  if (file.size > maxInlineFileBytes) {
+  const maxBytes = CHAT_SETTINGS.maxFileBytes || 25 * 1024 * 1024;
+  if (file.size > maxBytes) {
     showToast(t("errFileSize"), true);
     if (els.fileInput) els.fileInput.value = "";
     return;
@@ -4502,6 +4765,7 @@ function handleFilePicked(file) {
     previewUrl: null
   };
   els.attachPreviewImg.classList.add("hidden");
+  if (els.attachPreviewVideo) els.attachPreviewVideo.classList.add("hidden");
   els.attachFileIcon.classList.remove("hidden");
   els.attachPreviewName.textContent = file.name;
   els.attachPreviewSize.textContent = formatBytes(file.size);
@@ -4509,12 +4773,21 @@ function handleFilePicked(file) {
   if (window.__syncComposerActionBtn) window.__syncComposerActionBtn();
 }
 
-async function uploadToRoomStorage(blob, _ext) {
-  if (!blob || blob.size > FIRESTORE_INLINE_MAX_MEDIA_BYTES) {
-    throw new Error("FILE_TOO_LARGE_INLINE");
+async function uploadToRoomStorage(blob, ext) {
+  const maxBytes = CHAT_SETTINGS.maxFileBytes || 25 * 1024 * 1024;
+  if (!blob || blob.size > maxBytes) {
+    throw new Error(t("errFileSize"));
   }
-  const url = await blobToDataUrl(blob);
-  return { url, path: "" };
+  if (!storage || !state.roomId || !state.user) {
+    throw new Error(t("errUploadFailed"));
+  }
+  const cleanExt = String(ext || ".bin").replace(/[^a-z0-9.]/gi, "") || ".bin";
+  const path = `rooms/${state.roomId}/${state.user.uid}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}${cleanExt}`;
+  const sRef = storageRef(storage, path);
+  const metadata = blob.type ? { contentType: blob.type } : undefined;
+  await uploadBytes(sRef, blob, metadata);
+  const url = await getDownloadURL(sRef);
+  return { url, path };
 }
 
 async function handleSendMessage(keepFocus = false) {
@@ -5388,8 +5661,8 @@ function openProfileModal() {
 async function handleAvatarPicked(file) {
   if (!file) return;
   try {
-    const avMaxDim = Math.min(CHAT_SETTINGS.maxAvatarDimension || FIRESTORE_INLINE_MAX_AVATAR_DIM, FIRESTORE_INLINE_MAX_AVATAR_DIM);
-    const avMaxBytes = Math.min(CHAT_SETTINGS.maxAvatarBytes || FIRESTORE_INLINE_MAX_AVATAR_BYTES, FIRESTORE_INLINE_MAX_AVATAR_BYTES);
+    const avMaxDim = CHAT_SETTINGS.maxAvatarDimension || 400;
+    const avMaxBytes = CHAT_SETTINGS.maxAvatarBytes || 250 * 1024;
     const blob = await compressImageFile(file, avMaxDim, avMaxBytes);
     state.pendingAvatarBlob = blob;
     if (state.pendingAvatarObjectUrl) {
@@ -5417,8 +5690,18 @@ async function handleSaveProfile(e) {
     let avatarPath = state.myProfile.avatarPath || "";
 
     if (state.pendingAvatarBlob) {
-      avatarUrl = await blobToDataUrl(state.pendingAvatarBlob);
-      avatarPath = "";
+      if (!storage) throw new Error(t("errUploadFailed"));
+      const oldAvatarPath = avatarPath;
+      const newAvatarPath = `avatars/${state.user.uid}/${Date.now()}.jpg`;
+      const sRef = storageRef(storage, newAvatarPath);
+      await uploadBytes(sRef, state.pendingAvatarBlob, { contentType: "image/jpeg" });
+      avatarUrl = await getDownloadURL(sRef);
+      avatarPath = newAvatarPath;
+      if (oldAvatarPath && oldAvatarPath !== newAvatarPath) {
+        try {
+          await deleteObject(storageRef(storage, oldAvatarPath));
+        } catch {}
+      }
     }
 
     state.myProfile = { displayName: newName, statusText: newStatus, avatarUrl, avatarPath };
@@ -5976,6 +6259,11 @@ function initEvents() {
   els.closeProfileBtn.addEventListener("click", () => els.profileModal.classList.add("hidden"));
   if (els.quotaRefreshBtn) {
     els.quotaRefreshBtn.addEventListener("click", () => {
+      refreshFirebaseQuota(true);
+    });
+  }
+  if (els.storageRefreshBtn) {
+    els.storageRefreshBtn.addEventListener("click", () => {
       refreshFirebaseQuota(true);
     });
   }

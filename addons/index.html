@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
-  <link rel="modulepreload" href="./config.js?v=52" />
-  <link rel="modulepreload" href="./app.js?v=52" />
-  <link rel="stylesheet" href="./style.css?v=52" />
+  <link rel="modulepreload" href="./config.js?v=53" />
+  <link rel="modulepreload" href="./app.js?v=53" />
+  <link rel="stylesheet" href="./style.css?v=53" />
   <style>
     html.session-fast-open #view-auth { display: none !important; }
     html.session-fast-open #view-chat.hidden { display: flex !important; }
@@ -274,6 +274,7 @@
 
     <div id="context-bar-attach" class="context-bar hidden">
       <img id="attach-preview-img" class="attach-thumb hidden" alt="Preview" />
+      <video id="attach-preview-video" class="attach-thumb hidden" muted playsinline preload="metadata"></video>
       <div id="attach-file-icon" class="attach-file-icon hidden">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
       </div>
@@ -292,7 +293,7 @@
     <!-- Minimalist Composer -->
     <footer class="composer">
       <div id="composer-normal" class="composer-row">
-        <input id="file-input" type="file" accept="image/*,.pdf,.txt,.zip" class="hidden" />
+        <input id="file-input" type="file" accept="image/*,video/*,.pdf,.txt,.zip" class="hidden" />
 
         <!-- + (Unified Attach: Photo Library / Take Photo / Files) -->
         <button id="attach-file-btn" class="composer-icon-btn" type="button" aria-label="Attach photo or file">
@@ -505,6 +506,49 @@
 
           <div id="quota-status-note" class="quota-status-note"></div>
         </div>
+
+        <div id="storage-quota-card" class="quota-card quota-fb-card">
+          <div class="quota-card-head">
+            <div class="quota-head-left">
+              <span class="quota-card-title" data-i18n="storageCardTitle">📦 พื้นที่เก็บไฟล์ Storage</span>
+              <span id="storage-period-label" class="quota-period-pill tabular"></span>
+            </div>
+            <button id="storage-refresh-btn" class="quota-refresh-btn" type="button" aria-label="Refresh storage usage" title="Refresh">↻</button>
+          </div>
+
+          <div class="quota-legend-grid">
+            <div class="quota-legend-item active static">
+              <span class="quota-legend-label" data-i18n="storageStoredLabel">Stored</span>
+              <span class="quota-legend-val-row tabular">
+                <span class="quota-check stored" aria-hidden="true">●</span>
+                <strong id="storage-stored-total" class="quota-val stored">—</strong>
+                <small id="storage-stored-pct" class="quota-rem-pct"></small>
+              </span>
+            </div>
+            <div class="quota-legend-item active static">
+              <span class="quota-legend-label" data-i18n="storageDownloadLabel">Download</span>
+              <span class="quota-legend-val-row tabular">
+                <span class="quota-check download" aria-hidden="true">✓</span>
+                <strong id="storage-egress-total" class="quota-val download">—</strong>
+                <small id="storage-egress-pct" class="quota-rem-pct"></small>
+              </span>
+            </div>
+            <div class="quota-legend-item active static">
+              <span class="quota-legend-label" data-i18n="storageOpsLabel">Requests</span>
+              <span class="quota-legend-val-row tabular">
+                <span class="quota-check ops" aria-hidden="true">●</span>
+                <strong id="storage-ops-total" class="quota-val ops">—</strong>
+              </span>
+            </div>
+          </div>
+
+          <div class="quota-chart-wrap">
+            <svg id="storage-chart-svg" class="quota-chart-svg" viewBox="0 0 340 144" role="img" aria-label="Firebase Storage daily download cumulative chart"></svg>
+            <div class="quota-chart-caption" data-i18n="storageChartCaption">Download today (cumulative • PST)</div>
+          </div>
+
+          <div id="storage-status-note" class="quota-status-note"></div>
+        </div>
         <div id="pref-feat-group" class="pref-group">
           <label class="pref-row pref-row-stack">
             <span class="pref-text-col">
@@ -650,6 +694,6 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=52"></script>
+  <script type="module" src="./app.js?v=53"></script>
 </body>
 </html>
