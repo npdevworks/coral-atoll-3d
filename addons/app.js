@@ -1,7 +1,7 @@
 // addons/app.js 
 // Realtime 2-Person Private Chat (Vanilla JS + Firebase v10 ES Modules via CDN)
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=54";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=55";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
@@ -16,6 +16,8 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
   memoryLocalCache,
+  disableNetwork,
+  enableNetwork,
   collection,
   doc,
   getDoc,
@@ -854,6 +856,8 @@ const state = {
   lastRoomMetaMessageMs: 0,
   lastLiveNewestServerMs: 0,
   lastStreamRecoveryAtMs: 0,
+  streamRecoveryInFlight: false,
+  lastFreshnessCheckAtMs: 0,
   lastHiddenAtMs: 0,
   readCursorDebounceId: null,
   readCursorRetryId: null,
@@ -1064,7 +1068,7 @@ if (isFirebaseConfigured()) {
   try {
     db = initializeFirestore(firebaseApp, {
       localCache: memoryLocalCache(),
-      experimentalAutoDetectLongPolling: true
+      experimentalForceLongPolling: true
     });
   } catch {
     db = getFirestore(firebaseApp);
@@ -2367,15 +2371,21 @@ async function signInViaWorkerCode(secretCode) {
   const data = await res.json().catch(() => null);
   if (!data || data.ok !== true || !data.token || !data.uid) return false;
 
-  if (data.roomCode) {
-    setCachedJoinedRoom(data.uid, normalizeRoomCode(data.roomCode));
-  }
   if (auth.currentUser && auth.currentUser.uid !== data.uid) {
+    try {
+      await Promise.race([
+        detachThisDevicePushFromCurrentUser(auth.currentUser, state.roomId),
+        new Promise((resolve) => setTimeout(resolve, 1500))
+      ]);
+    } catch {}
     cleanupRoomListeners();
     resetMyProfileState();
     state.roomId = null;
     state.partnerUid = null;
     state.partnerProfile = null;
+  }
+  if (data.roomCode) {
+    setCachedJoinedRoom(data.uid, normalizeRoomCode(data.roomCode));
   }
   state.sessionUnlocked = true;
   touchSessionAccess();
@@ -2443,7 +2453,11 @@ async function handleLogout() {
   if (els.authError) els.authError.classList.add("hidden");
   showView("auth");
 
+  const logoutUser = (auth && auth.currentUser) || state.user;
+  const logoutRoomId = state.roomId;
   const offlinePromise = setPresenceOffline().catch(() => {});
+  const detachPushPromise = detachThisDevicePushFromCurrentUser(logoutUser, logoutRoomId).catch(() => {});
+
   cleanupRoomListeners();
   state.roomId = null;
   state.partnerUid = null;
@@ -2451,8 +2465,8 @@ async function handleLogout() {
 
   try {
     await Promise.race([
-      offlinePromise,
-      new Promise((resolve) => setTimeout(resolve, 400))
+      Promise.allSettled([offlinePromise, detachPushPromise]),
+      new Promise((resolve) => setTimeout(resolve, 1500))
     ]);
   } catch {}
 
@@ -2787,19 +2801,37 @@ function scheduleMessageStreamWatchdog() {
   }, STREAM_WATCHDOG_DELAY_MS);
 }
 
-function recoverMessagesStream(reason = "watchdog") {
+async function recoverMessagesStream(reason = "watchdog") {
   if (!db || !state.roomId || !state.user || !navigator.onLine) return;
+  if (state.streamRecoveryInFlight) return;
   const now = Date.now();
   if (state.unsubMessages && (now - (state.lastStreamRecoveryAtMs || 0)) < STREAM_RECOVERY_COOLDOWN_MS) {
     return;
   }
+  const targetRoomId = state.roomId;
+  state.streamRecoveryInFlight = true;
   state.lastStreamRecoveryAtMs = now;
   console.warn(`Recovering messages stream (${reason})...`);
-  subscribeMessagesStream(state.roomId, { preserveHistory: true });
+  try {
+    // Tear down any silently stalled Firestore Listen transport and force a fresh connection
+    try { await withTimeout(disableNetwork(db), 2500); } catch {}
+    try { await withTimeout(enableNetwork(db), 3000); } catch {}
+    if (state.roomId !== targetRoomId || !state.user) return;
+    subscribeRoomMetadata(targetRoomId);
+    subscribeMembersStream(targetRoomId);
+    subscribeMessagesStream(targetRoomId, { preserveHistory: true });
+  } finally {
+    state.streamRecoveryInFlight = false;
+  }
 }
 
-async function checkRoomFreshnessOnResume() {
+async function checkRoomFreshnessOnResume(force = false) {
   if (!db || !state.roomId || !state.user || !navigator.onLine) return;
+  const now = Date.now();
+  if (!force && (now - (state.lastFreshnessCheckAtMs || 0)) < 10000) {
+    return;
+  }
+  state.lastFreshnessCheckAtMs = now;
   const targetRoomId = state.roomId;
   if (!state.unsubMessages) {
     subscribeMessagesStream(targetRoomId, { preserveHistory: true });
@@ -5446,6 +5478,83 @@ function getPartnerPresenceMode() {
   return isFresh ? rawPresence : "offline";
 }
 
+async function getMyCurrentBrowserPushEndpoint() {
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return "";
+    const reg = await navigator.serviceWorker.getRegistration("../");
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    return sub && sub.endpoint ? String(sub.endpoint) : "";
+  } catch {
+    return "";
+  }
+}
+
+async function detachThisDevicePushFromCurrentUser(targetUser = null, targetRoomId = null) {
+  try { localStorage.removeItem(SYNCED_PUSH_KEY); } catch {}
+  const user = targetUser || state.user || (auth && auth.currentUser);
+  if (!db || !user || !user.uid) return;
+
+  let roomId = targetRoomId || state.roomId || getCachedJoinedRoom(user.uid);
+  if (!roomId) {
+    try {
+      const tokenRes = await user.getIdTokenResult();
+      if (tokenRes && tokenRes.claims && tokenRes.claims.roomCode) {
+        roomId = normalizeRoomCode(tokenRes.claims.roomCode);
+      }
+    } catch {}
+  }
+  if (!roomId) return;
+
+  const deviceId = getOrCreateDeviceId();
+  const myEndpoint = await getMyCurrentBrowserPushEndpoint();
+
+  let memberData = state.user && state.user.uid === user.uid && state.roomId === roomId
+    ? state.myMemberData
+    : null;
+  if (!memberData) {
+    try {
+      const snap = await withTimeout(getDoc(doc(db, "rooms", roomId, "members", user.uid)), 1200);
+      if (snap && snap.exists()) memberData = snap.data() || null;
+    } catch {}
+  }
+
+  const existing = memberData && memberData.pushSubscriptions && typeof memberData.pushSubscriptions === "object"
+    ? memberData.pushSubscriptions
+    : {};
+
+  const patch = { [deviceId]: deleteField() };
+  let fallbackSub = null;
+  let fallbackUpdated = -1;
+  let touched = deviceId in existing || (myEndpoint && memberData?.pushSubscription?.endpoint === myEndpoint);
+
+  for (const [id, entry] of Object.entries(existing)) {
+    if (id === deviceId) continue;
+    if (!entry || !entry.endpoint || (myEndpoint && entry.endpoint === myEndpoint)) {
+      patch[id] = deleteField();
+      touched = true;
+      continue;
+    }
+    const ts = Number(entry.updatedAtMs) || 0;
+    if (ts >= fallbackUpdated) {
+      fallbackUpdated = ts;
+      fallbackSub = cleanPushSubForWorker(entry);
+    }
+  }
+
+  // If memberData wasn't loaded, still remove [deviceId] cleanly so logout always detaches this device
+  if (!memberData || touched) {
+    const updatePayload = { pushSubscriptions: patch };
+    if (fallbackSub) {
+      updatePayload.pushSubscription = fallbackSub;
+    } else if (!memberData || !myEndpoint || memberData?.pushSubscription?.endpoint === myEndpoint || Object.keys(existing).length <= 1) {
+      updatePayload.pushSubscription = deleteField();
+    }
+    try {
+      await setDoc(doc(db, "rooms", roomId, "members", user.uid), updatePayload, { merge: true });
+    } catch {}
+  }
+}
+
 async function maybeSendPartnerPush() {
   if (!PUSH_CONFIG?.workerUrl || !auth?.currentUser) return;
   const p = state.partnerProfile;
@@ -5454,7 +5563,10 @@ async function maybeSendPartnerPush() {
   // Respect partner's Silent Alert / DND mode: never send push while muted
   if (p.silentAlert) return;
 
-  const subs = collectPartnerPushSubscriptions(p);
+  const myEndpoint = await getMyCurrentBrowserPushEndpoint();
+  const subs = collectPartnerPushSubscriptions(p).filter(
+    (s) => !myEndpoint || s.endpoint !== myEndpoint
+  );
   if (subs.length === 0) return;
 
   // Skip push if partner is actively typing or was actively seen in chat/game within the last 60s
@@ -6344,6 +6456,27 @@ function initEvents() {
     }
   });
 
+  window.addEventListener("message", (event) => {
+    if (event.origin !== window.location.origin) return;
+    if (!event.data) return;
+    if (event.data.type === "CORAL_CHAT_RESUMED") {
+      state.lastUserActivityMs = Date.now();
+      setDesktopTabUnreadDot(false);
+      if (!state.user) return;
+      if (state.sessionUnlocked && !isSessionValid()) {
+        lockSessionToDecoy();
+        return;
+      }
+      if (state.roomId && state.sessionUnlocked) {
+        touchSessionAccess();
+        setPresenceOnline();
+        clearPendingNotificationsAndBadge();
+        markVisiblePartnerMessagesRead({ forceVisible: true });
+        checkRoomFreshnessOnResume();
+      }
+    }
+  });
+
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
       const hiddenDurationMs = state.lastHiddenAtMs > 0 ? (Date.now() - state.lastHiddenAtMs) : 0;
@@ -6360,7 +6493,7 @@ function initEvents() {
         setPresenceOnline();
         clearPendingNotificationsAndBadge();
         markVisiblePartnerMessagesRead({ forceVisible: true });
-        if (!state.unsubMessages || hiddenDurationMs >= 15000) {
+        if (!state.unsubMessages || hiddenDurationMs >= 4000) {
           checkRoomFreshnessOnResume();
         }
         refreshFirebaseQuota(false);

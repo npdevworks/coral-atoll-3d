@@ -9145,7 +9145,7 @@
     function openSecretChat() {
       const captain = getCaptainName();
       let gLang = "en"; try { const sl = localStorage.getItem("coral_atoll_lang_v1"); if (sl === "th" || sl === "en") gLang = sl; } catch (_) {}
-      const query = "?v=54&lang=" + gLang + (captain ? "&captain=" + encodeURIComponent(captain) : "");
+      const query = "?v=55&lang=" + gLang + (captain ? "&captain=" + encodeURIComponent(captain) : "");
       const targetUrl = CHAT_PATH + query;
 
       if (!overlay) {
@@ -9336,6 +9336,12 @@
         handleInstantStealth();
       } else if (document.visibilityState === "visible" && overlay && overlay.classList.contains("open")) {
         syncOverlayViewport(true);
+        const frame = overlay.querySelector("iframe");
+        if (frame && frame.contentWindow) {
+          try {
+            frame.contentWindow.postMessage({ type: "CORAL_CHAT_RESUMED" }, window.location.origin);
+          } catch (_) {}
+        }
       }
     });
     window.addEventListener("pagehide", handleInstantStealth);
@@ -9348,7 +9354,7 @@
   })();
 </script>
 
-<script type="module" src="./addons/notify-badge.js?v=54"></script>
+<script type="module" src="./addons/notify-badge.js?v=55"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
