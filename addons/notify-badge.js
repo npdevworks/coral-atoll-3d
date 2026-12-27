@@ -1,7 +1,7 @@
 // addons/notify-badge.js
 // ตัวฟังข้อความใหม่แบบประหยัดโควตาสูงสุด: ฟังเฉพาะเอกสารห้อง 1 เอกสาร (rooms/{roomId}) + Persistent Local Cache
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, isFirebaseConfigured } from "./config.js?v=55";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, isFirebaseConfigured } from "./config.js?v=56";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {

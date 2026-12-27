@@ -1,7 +1,7 @@
 // addons/app.js 
 // Realtime 2-Person Private Chat (Vanilla JS + Firebase v10 ES Modules via CDN)
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=55";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=56";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
@@ -5569,14 +5569,33 @@ async function maybeSendPartnerPush() {
   );
   if (subs.length === 0) return;
 
-  // Skip push if partner is actively typing or was actively seen in chat/game within the last 60s
-  const mode = getPartnerPresenceMode();
+  // Skip push if partner is actively typing, actively in chat (matching green Online dot + read/message activity),
+  // or recently seen in game. If partner explicitly went offline (left/minimized chat), push immediately.
+  const now = Date.now();
+  const offlineThresholdMs = Number(CHAT_SETTINGS.offlineThresholdMs) || 240000;
+  const rawPresence = p.presence || (p.online ? "chat" : "offline");
   const partnerLastSeenMs = toTimestampMs(p.lastSeen);
-  const ageMs = partnerLastSeenMs > 0 ? Date.now() - partnerLastSeenMs : Infinity;
-  const pushActiveGraceMs = Math.min(60000, Number(CHAT_SETTINGS.offlineThresholdMs) || 60000);
+  const partnerReadMs = Number(state.partnerReadCursorMs) || 0;
+  let partnerLastMsgMs = 0;
+  if (Array.isArray(state.liveMessages)) {
+    for (let i = state.liveMessages.length - 1; i >= 0; i--) {
+      const m = state.liveMessages[i];
+      if (m && !m.deleted && m.senderId && m.senderId !== state.user?.uid) {
+        const ms = toTimestampMs(m.createdAt);
+        if (ms > partnerLastMsgMs) partnerLastMsgMs = ms;
+        if (partnerLastMsgMs > 0) break;
+      }
+    }
+  }
+  const partnerLastActiveMs = Math.max(partnerLastSeenMs, partnerReadMs, partnerLastMsgMs);
+  const activeAgeMs = partnerLastActiveMs > 0 ? now - partnerLastActiveMs : Infinity;
+  const seenAgeMs = partnerLastSeenMs > 0 ? now - partnerLastSeenMs : Infinity;
   const typingUpdatedMs = toTimestampMs(p.typingUpdatedAt);
-  const isActivelyTyping = Boolean(p.typing) && typingUpdatedMs > 0 && (Date.now() - typingUpdatedMs <= 15000);
-  if (isActivelyTyping || (mode !== "offline" && ageMs <= pushActiveGraceMs)) return;
+  const isActivelyTyping = Boolean(p.typing) && typingUpdatedMs > 0 && (now - typingUpdatedMs <= 15000);
+
+  if (isActivelyTyping) return;
+  if (rawPresence === "chat" && activeAgeMs <= offlineThresholdMs) return;
+  if (rawPresence === "game" && seenAgeMs <= Math.min(60000, offlineThresholdMs)) return;
 
   if (state.pushInFlight) return;
 
@@ -5584,13 +5603,12 @@ async function maybeSendPartnerPush() {
   const cooldownMs = Number(PUSH_CONFIG.cooldownMs) || 180000;
   const cdKey = `ca_event_cd_${state.roomId || "default"}`;
   const cd = readPushCooldownState(cdKey);
-  const partnerReadMs = Number(state.partnerReadCursorMs) || 0;
   const partnerInteractedSinceLastPush =
     cd.sentAt > 0 && (
       (cd.partnerSeenMs > 0 && partnerLastSeenMs > cd.partnerSeenMs) ||
       (cd.partnerReadMs > 0 && partnerReadMs > cd.partnerReadMs)
     );
-  if (!partnerInteractedSinceLastPush && Date.now() - cd.sentAt < cooldownMs) return;
+  if (!partnerInteractedSinceLastPush && now - cd.sentAt < cooldownMs) return;
 
   state.pushInFlight = true;
   try {
