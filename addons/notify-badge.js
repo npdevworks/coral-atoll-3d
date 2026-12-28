@@ -1,7 +1,7 @@
 // addons/notify-badge.js
 // ตัวฟังข้อความใหม่แบบประหยัดโควตาสูงสุด: ฟังเฉพาะเอกสารห้อง 1 เอกสาร (rooms/{roomId}) + Persistent Local Cache
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, isFirebaseConfigured } from "./config.js?v=56";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, isFirebaseConfigured } from "./config.js?v=57";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
@@ -12,9 +12,7 @@ import {
   memoryLocalCache,
   doc,
   getDoc,
-  setDoc,
-  onSnapshot,
-  serverTimestamp
+  onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const GREEN_PERSON_SVG =
@@ -51,8 +49,17 @@ function isAutoEcoActive() {
   }
 }
 
+function getSyncMode() {
+  try {
+    const m = localStorage.getItem("ca_sync_mode_v1");
+    if (m === "eco" || m === "balanced" || m === "full") return m;
+  } catch {}
+  return "balanced";
+}
+
 function getFeatureFlag(key, fallback) {
-  if ((key === "gameBadge" || key === "gamePresence") && isAutoEcoActive()) {
+  if (key === "gamePresence") return false;
+  if (key === "gameBadge" && (isAutoEcoActive() || getSyncMode() === "eco")) {
     return false;
   }
   try {
@@ -107,6 +114,7 @@ function syncGameAppBadge(hasUnread) {
 
 function toMs(ts) {
   if (!ts) return 0;
+  if (typeof ts === "number" && Number.isFinite(ts)) return ts;
   if (typeof ts.toMillis === "function") return ts.toMillis();
   if (typeof ts.toDate === "function") return ts.toDate().getTime();
   if (typeof ts.seconds === "number") return ts.seconds * 1000;
@@ -152,60 +160,60 @@ async function resolveRoomCodeForBadge(user) {
   return null;
 }
 
+function initFirestoreWithFallback(app) {
+  try {
+    return initializeFirestore(app, {
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+      experimentalForceLongPolling: true
+    });
+  } catch {
+    try {
+      return initializeFirestore(app, {
+        localCache: memoryLocalCache(),
+        experimentalForceLongPolling: true
+      });
+    } catch {
+      return getFirestore(app);
+    }
+  }
+}
+
 function initUnreadWatcher() {
   if (!isFirebaseConfigured()) return;
 
   const app = getApps().length > 0 ? getApps()[0] : initializeApp(FIREBASE_CONFIG);
   const auth = getAuth(app);
-  let db;
-  try {
-    db = initializeFirestore(app, {
-      localCache: memoryLocalCache(),
-      experimentalForceLongPolling: true
-    });
-  } catch {
-    db = getFirestore(app);
-  }
+  const db = initFirestoreWithFallback(app);
 
   let activeUser = null;
   let unsubRoom = null;
   let currentRoomId = null;
-  let gameHeartbeatId = null;
   let overlayObserver = null;
+  let pausedByOtherTab = false;
 
-  async function writeGamePresence(mode) {
-    if (!getFeatureFlag("gamePresence", false)) return;
-    if (!activeUser || !currentRoomId) return;
-    if (mode === "game" && isChatOverlayOpen()) return;
-    try {
-      await setDoc(doc(db, "rooms", currentRoomId, "members", activeUser.uid), {
-        online: mode === "chat",
-        presence: mode,
-        typing: false,
-        lastSeen: serverTimestamp()
-      }, { merge: true });
-    } catch {}
-  }
-
-  function startGameHeartbeat() {
-    stopGameHeartbeat();
-    if (!getFeatureFlag("gamePresence", false)) return;
-    if (!activeUser || !currentRoomId || isChatOverlayOpen()) return;
-    if (document.visibilityState === "visible") {
-      writeGamePresence("game");
+  const badgeTabId = `game_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  let tabChannel = null;
+  try {
+    if (typeof BroadcastChannel !== "undefined") {
+      tabChannel = new BroadcastChannel("coral_active_tab");
+      tabChannel.addEventListener("message", (ev) => {
+        const msg = ev && ev.data;
+        if (!msg || msg.type !== "CLAIM_ACTIVE" || msg.tabId === badgeTabId) return;
+        // If another tab (or embedded chat) claimed active focus, pause background game watcher
+        if (msg.scope === "game" || msg.scope === "chat") {
+          pausedByOtherTab = true;
+          stopRoomWatcher();
+        }
+      });
     }
-    const intervalMs = Math.max(120000, Number(CHAT_SETTINGS.heartbeatIntervalMs) || 180000);
-    gameHeartbeatId = setInterval(() => {
-      if (document.visibilityState === "visible" && navigator.onLine && !isChatOverlayOpen()) {
-        writeGamePresence("game");
-      }
-    }, intervalMs);
-  }
+  } catch {}
 
-  function stopGameHeartbeat() {
-    if (gameHeartbeatId) {
-      clearInterval(gameHeartbeatId);
-      gameHeartbeatId = null;
+  function claimGameTabActive() {
+    pausedByOtherTab = false;
+    if (tabChannel) {
+      try {
+        tabChannel.postMessage({ type: "CLAIM_ACTIVE", tabId: badgeTabId, scope: "game", at: Date.now() });
+      } catch {}
     }
   }
 
@@ -218,6 +226,7 @@ function initUnreadWatcher() {
 
   function startRoomWatcher() {
     stopRoomWatcher();
+    if (pausedByOtherTab) return;
     if (!getFeatureFlag("gameBadge", true)) {
       setProfileIconUnread(false);
       return;
@@ -249,7 +258,6 @@ function initUnreadWatcher() {
   }
 
   function clearWatchers() {
-    stopGameHeartbeat();
     stopRoomWatcher();
     currentRoomId = null;
     setProfileIconUnread(false);
@@ -262,14 +270,13 @@ function initUnreadWatcher() {
     overlayObserver = new MutationObserver(() => {
       const nowOpen = isChatOverlayOpen();
       if (nowOpen && !wasOpen) {
-        stopGameHeartbeat();
         stopRoomWatcher();
         setProfileIconUnread(false);
       } else if (wasOpen && !nowOpen && activeUser && currentRoomId) {
         if (document.visibilityState === "visible") {
           setTimeout(() => {
             if (!isChatOverlayOpen() && document.visibilityState === "visible") {
-              startGameHeartbeat();
+              claimGameTabActive();
               startRoomWatcher();
             }
           }, 150);
@@ -283,21 +290,19 @@ function initUnreadWatcher() {
   document.addEventListener("visibilitychange", () => {
     if (!activeUser || !currentRoomId || isChatOverlayOpen()) return;
     if (document.visibilityState === "visible") {
-      startGameHeartbeat();
+      claimGameTabActive();
       startRoomWatcher();
     } else {
-      stopGameHeartbeat();
       stopRoomWatcher();
-      writeGamePresence("offline");
     }
   });
 
-  window.addEventListener("pagehide", () => {
-    if (!isChatOverlayOpen()) writeGamePresence("offline");
-  });
-
-  window.addEventListener("beforeunload", () => {
-    if (!isChatOverlayOpen()) writeGamePresence("offline");
+  window.addEventListener("focus", () => {
+    if (!activeUser || !currentRoomId || isChatOverlayOpen()) return;
+    if (document.visibilityState === "visible" && pausedByOtherTab) {
+      claimGameTabActive();
+      startRoomWatcher();
+    }
   });
 
   bindOverlayObserver();
@@ -320,7 +325,7 @@ function initUnreadWatcher() {
 
     currentRoomId = roomId;
     if (!isChatOverlayOpen() && document.visibilityState === "visible") {
-      startGameHeartbeat();
+      claimGameTabActive();
       startRoomWatcher();
     }
   });

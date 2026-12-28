@@ -1,7 +1,7 @@
 // addons/app.js 
 // Realtime 2-Person Private Chat (Vanilla JS + Firebase v10 ES Modules via CDN)
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=56";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=57";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
@@ -35,6 +35,15 @@ import {
   arrayRemove,
   deleteField
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {
+  getDatabase,
+  ref as rtdbRef,
+  set as rtdbSet,
+  update as rtdbUpdate,
+  onValue as rtdbOnValue,
+  onDisconnect as rtdbOnDisconnect,
+  serverTimestamp as rtdbServerTimestamp
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import {
   getStorage,
   ref as storageRef,
@@ -79,8 +88,31 @@ const I18N = {
     editingMessage: "กำลังแก้ไขข้อความ",
     phMessage: "Aa",
     profileTitle: "โปรไฟล์ของฉัน",
+    tabProfileGeneral: "โปรไฟล์และการตั้งค่า",
+    tabProfileUsage: "การใช้งานและโควตา",
     labelNickname: "ชื่อเล่น",
     prefAutoSaveTitle: "⚙️ ตั้งค่าทั่วไป (บันทึกอัตโนมัติ)",
+    prefGeneralStealthTitle: "⚙️ ทั่วไปและการพรางตัว",
+    syncModeTitle: "⚡ โหมดประหยัดการซิงก์ (Sync Mode)",
+    syncModeAutoEcoBadge: "Auto Eco < 20%",
+    syncModeEco: "Eco",
+    syncModeBalanced: "Balanced",
+    syncModeFull: "Full",
+    syncModeDescEco: "ประหยัดสุด: ปิดกำลังพิมพ์, ปิดไอคอนเกมสีเขียว, โหลดข้อความทีละ 10 + พักท่ออัตโนมัติเมื่อว่าง 5 นาที",
+    syncModeDescBalanced: "แนะนำ: เปิด ✓✓ อ่านแล้ว (1.5 วิ), ไอคอนเกมสีเขียว, กำลังพิมพ์ผ่าน RTDB (0 โควตา Firestore) + พักท่อเมื่อว่าง 5 นาที",
+    syncModeDescFull: "เต็มรูปแบบ: เปิดครบทุกอย่างและปิดการพักท่ออัตโนมัติขณะเปิดแชตค้างไว้",
+    devicesCardTitle: "📱 อุปกรณ์ที่เข้าสู่ระบบ",
+    deviceThisLabel: "เครื่องนี้",
+    deviceActiveNow: "ใช้งานอยู่ตอนนี้",
+    deviceAgoMins: (m) => `${m} นาทีที่แล้ว`,
+    deviceAgoHrs: (h) => `${h} ชม. ที่แล้ว`,
+    deviceAgoDays: (d) => `${d} วันที่แล้ว`,
+    deviceRemoveBtn: "ลบออก",
+    deviceRemovedToast: "ลบอุปกรณ์ออกแล้ว",
+    devicesEmpty: "ยังไม่มีรายการอุปกรณ์",
+    advOverridesTitle: "ตั้งค่าขั้นสูงเพิ่มเติม",
+    advOverridesSub: "Read receipts · Green game icon",
+    summaryQuotaBar: (pctText, modeLabel, devCount) => `โควตา: ${pctText} · ${modeLabel} · ${devCount} อุปกรณ์`,
     labelSound: "เสียงแจ้งเตือนข้อความเข้า",
     soundNote: "เปิด (ค่าเริ่มต้น): เล่นเสียงติ๊งเบาๆ เมื่อมีข้อความเข้าขณะเปิดหน้าแชต",
     labelHaptics: "การสั่นแจ้งเตือน",
@@ -274,8 +306,31 @@ const I18N = {
     editingMessage: "Editing message",
     phMessage: "Aa",
     profileTitle: "My Profile",
+    tabProfileGeneral: "Profile & Settings",
+    tabProfileUsage: "Usage & Quota",
     labelNickname: "Nickname",
     prefAutoSaveTitle: "⚙️ General Settings (Auto-saved)",
+    prefGeneralStealthTitle: "⚙️ General & Stealth",
+    syncModeTitle: "⚡ Sync Mode",
+    syncModeAutoEcoBadge: "Auto Eco < 20%",
+    syncModeEco: "Eco",
+    syncModeBalanced: "Balanced",
+    syncModeFull: "Full",
+    syncModeDescEco: "Max savings: pauses Typing & green game icon, loads 10 msgs/page + 5m idle auto-pause",
+    syncModeDescBalanced: "Recommended: Read receipts (1.5s), green game icon, RTDB Typing (0 Firestore quota) + 5m idle auto-pause",
+    syncModeDescFull: "Full realtime: everything enabled with idle auto-pause turned off",
+    devicesCardTitle: "📱 Active Devices",
+    deviceThisLabel: "This device",
+    deviceActiveNow: "Active now",
+    deviceAgoMins: (m) => `${m}m ago`,
+    deviceAgoHrs: (h) => `${h}h ago`,
+    deviceAgoDays: (d) => `${d}d ago`,
+    deviceRemoveBtn: "Remove",
+    deviceRemovedToast: "Device removed",
+    devicesEmpty: "No devices recorded yet",
+    advOverridesTitle: "Advanced overrides",
+    advOverridesSub: "Read receipts · Green game icon",
+    summaryQuotaBar: (pctText, modeLabel, devCount) => `Quota: ${pctText} · ${modeLabel} · ${devCount} ${devCount === 1 ? "device" : "devices"}`,
     labelSound: "Incoming message sound",
     soundNote: "ON (Default): Plays a gentle chime when a message arrives while chat is open",
     labelHaptics: "Haptic feedback",
@@ -804,9 +859,24 @@ const state = {
   sleepGuardCheckId: null,
   sleepGuardCountdownId: null,
   sleepGuardRemainingSec: 20,
+  syncMode: (() => {
+    try {
+      if (localStorage.getItem("ca_migrated_v57") !== "1") {
+        localStorage.removeItem("ca_opt_heartbeat");
+        localStorage.removeItem("ca_opt_realtimePin");
+        localStorage.removeItem("ca_opt_gamePresence");
+        localStorage.setItem("ca_sync_mode_v1", "balanced");
+        localStorage.setItem("ca_opt_typing", "1");
+        localStorage.setItem("ca_migrated_v57", "1");
+      }
+    } catch {}
+    const saved = safeLocalGet("ca_sync_mode_v1", (CHAT_SETTINGS && CHAT_SETTINGS.defaultSyncMode) || "balanced");
+    return (saved === "eco" || saved === "balanced" || saved === "full") ? saved : "balanced";
+  })(),
+  profileTab: "general",
   features: (() => {
     const defs = (CHAT_SETTINGS && CHAT_SETTINGS.defaultFeatures) || {
-      typing: false, heartbeat: false, readReceipts: true,
+      typing: true, heartbeat: false, readReceipts: true,
       realtimePin: false, gameBadge: true, gamePresence: false
     };
     const readFlag = (k) => {
@@ -815,11 +885,11 @@ const state = {
     };
     return {
       typing: readFlag("typing"),
-      heartbeat: readFlag("heartbeat"),
+      heartbeat: false,
       readReceipts: readFlag("readReceipts"),
-      realtimePin: readFlag("realtimePin"),
+      realtimePin: false,
       gameBadge: readFlag("gameBadge"),
-      gamePresence: readFlag("gamePresence")
+      gamePresence: false
     };
   })(),
   autoEcoActive: false,
@@ -828,6 +898,10 @@ const state = {
   quotaPollId: null,
   quotaFetchInFlight: false,
   lastQuotaFetchAtMs: 0,
+  activeDevices: [],
+  devicesLastFetchedAtMs: 0,
+  devicesFetchInFlight: false,
+  memberProfileSyncedSig: "",
   camoMode: safeLocalGet("ca_shader_view", "0") === "1",
   mySilentAlert: safeLocalGet("ca_mute_alerts", "0") === "1",
   pickingMedia: false,
@@ -838,6 +912,9 @@ const state = {
   unsubRoom: null,
   unsubMembers: null,
   unsubMessages: null,
+  unsubRtdb: null,
+  unsubRtdbConn: null,
+  partnerRtdb: null,
   heartbeatId: null,
   presenceTickId: null,
   typingTimerId: null,
@@ -847,6 +924,11 @@ const state = {
   myMemberData: null,
   originalTopTitle: null,
   hasTabUnreadDot: false,
+
+  // Idle Auto-Pause & Single Active Tab
+  listenersPausedReason: null,
+  idleAutoPauseCheckId: null,
+  hiddenAutoPauseTimerId: null,
 
   // Stream stability & debounced read cursor
   msgReconnectTimerId: null,
@@ -1027,13 +1109,24 @@ const els = {
   storageOpsTotal: $("storage-ops-total"),
   storageChartSvg: $("storage-chart-svg"),
   storageStatusNote: $("storage-status-note"),
+  profileTabBtnGeneral: $("profile-tab-btn-general"),
+  profileTabBtnUsage: $("profile-tab-btn-usage"),
+  profilePanelGeneral: $("profile-panel-general"),
+  profilePanelUsage: $("profile-panel-usage"),
+  profileQuotaSummaryBtn: $("profile-quota-summary-btn"),
+  profileQuotaSummaryText: $("profile-quota-summary-text"),
+  syncModeAutoPill: $("sync-mode-auto-pill"),
+  syncModeEcoBtn: $("sync-mode-eco"),
+  syncModeBalancedBtn: $("sync-mode-balanced"),
+  syncModeFullBtn: $("sync-mode-full"),
+  syncModeDesc: $("sync-mode-desc"),
+  activeDevicesBadge: $("active-devices-badge"),
+  activeDevicesList: $("active-devices-list"),
+  devicesRefreshBtn: $("devices-refresh-btn"),
+  advancedOverridesCard: $("advanced-overrides-card"),
   featGroup: $("pref-feat-group"),
-  prefFeatTyping: $("pref-feat-typing"),
-  prefFeatHeartbeat: $("pref-feat-heartbeat"),
   prefFeatRead: $("pref-feat-read"),
-  prefFeatPin: $("pref-feat-pin"),
   prefFeatBadge: $("pref-feat-badge"),
-  prefFeatGamePresence: $("pref-feat-game-presence"),
   saveProfileBtn: $("save-profile-btn"),
   chatLogoutBtn: $("chat-logout-btn"),
 
@@ -1060,6 +1153,7 @@ const els = {
 let firebaseApp = null;
 let auth = null;
 let db = null;
+let rtdb = null;
 let storage = null;
 
 if (isFirebaseConfigured()) {
@@ -1067,11 +1161,26 @@ if (isFirebaseConfigured()) {
   auth = getAuth(firebaseApp);
   try {
     db = initializeFirestore(firebaseApp, {
-      localCache: memoryLocalCache(),
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
       experimentalForceLongPolling: true
     });
   } catch {
-    db = getFirestore(firebaseApp);
+    try {
+      db = initializeFirestore(firebaseApp, {
+        localCache: memoryLocalCache(),
+        experimentalForceLongPolling: true
+      });
+    } catch {
+      db = getFirestore(firebaseApp);
+    }
+  }
+  try {
+    if (FIREBASE_CONFIG.databaseURL) {
+      rtdb = getDatabase(firebaseApp);
+    }
+  } catch (err) {
+    console.warn("RTDB init failed, falling back:", err);
+    rtdb = null;
   }
   storage = getStorage(firebaseApp);
 } else {
@@ -1082,6 +1191,7 @@ if (isFirebaseConfigured()) {
 // ==================== UI HELPERS ====================
 function toTimestampMs(ts) {
   if (!ts) return 0;
+  if (typeof ts === "number" && Number.isFinite(ts)) return ts;
   if (typeof ts.toMillis === "function") return ts.toMillis();
   if (typeof ts.toDate === "function") return ts.toDate().getTime();
   if (typeof ts.seconds === "number") return ts.seconds * 1000;
@@ -1207,14 +1317,30 @@ function getWorkerQuotaUrl() {
   return baseUrl.replace(/\/+$/, "") + "/quota";
 }
 
+function getEffectiveSyncMode() {
+  if (state.autoEcoActive) return "eco";
+  return (state.syncMode === "eco" || state.syncMode === "balanced" || state.syncMode === "full")
+    ? state.syncMode
+    : "balanced";
+}
+
+function isIdleAutoPauseEnabled() {
+  return getEffectiveSyncMode() !== "full";
+}
+
 function isFeatureActive(key) {
+  if (key === "heartbeat" || key === "realtimePin" || key === "gamePresence") return false;
+  const mode = getEffectiveSyncMode();
   if (state.autoEcoActive) return false;
+  if (mode === "eco") {
+    if (key === "typing" || key === "gameBadge") return false;
+  }
   return Boolean(state.features && state.features[key]);
 }
 
 function getEffectivePageSize() {
   const base = Number(CHAT_SETTINGS.pageSize) || 20;
-  return state.autoEcoActive ? Math.min(ECO_PAGE_SIZE, base) : base;
+  return getEffectiveSyncMode() === "eco" ? Math.min(ECO_PAGE_SIZE, base) : base;
 }
 
 function formatQuotaCount(n) {
@@ -1242,22 +1368,89 @@ function loadCachedQuotaState() {
   } catch {}
 }
 
+function renderProfileQuotaSummaryBar() {
+  if (!els.profileQuotaSummaryText) return;
+  const q = state.quotaInfo;
+  const todayKey = getPacificDayKey();
+  let pctText = "—";
+  if (q && q.dayKey === todayKey && q.reads && q.writes) {
+    const minRem = Math.max(0, Math.min(100, Math.min(Number(q.reads.remainingPct) || 0, Number(q.writes.remainingPct) || 0)));
+    pctText = state.lang === "th" ? `เหลือ ${Math.round(minRem)}%` : `${Math.round(minRem)}% left`;
+  }
+  const effMode = getEffectiveSyncMode();
+  const modeLabel = effMode === "eco"
+    ? t("syncModeEco")
+    : (effMode === "full" ? t("syncModeFull") : t("syncModeBalanced"));
+  const devCount = Math.max(1, Array.isArray(state.activeDevices) && state.activeDevices.length > 0 ? state.activeDevices.length : 1);
+  els.profileQuotaSummaryText.textContent = t("summaryQuotaBar", pctText, modeLabel, devCount);
+}
+
+function syncSyncModeUI() {
+  const effMode = getEffectiveSyncMode();
+  const lockedByEco = Boolean(state.autoEcoActive);
+  if (els.syncModeAutoPill) {
+    els.syncModeAutoPill.classList.toggle("hidden", !lockedByEco);
+  }
+  const btns = [
+    [els.syncModeEcoBtn, "eco"],
+    [els.syncModeBalancedBtn, "balanced"],
+    [els.syncModeFullBtn, "full"]
+  ];
+  for (const [btn, mode] of btns) {
+    if (!btn) continue;
+    const isAct = effMode === mode;
+    btn.classList.toggle("active", isAct);
+    btn.setAttribute("aria-pressed", isAct ? "true" : "false");
+    btn.disabled = lockedByEco;
+  }
+  if (els.syncModeDesc) {
+    els.syncModeDesc.textContent = effMode === "eco"
+      ? t("syncModeDescEco")
+      : (effMode === "full" ? t("syncModeDescFull") : t("syncModeDescBalanced"));
+  }
+  if (els.prefFeatRead) els.prefFeatRead.checked = Boolean(state.features.readReceipts);
+  if (els.prefFeatBadge) els.prefFeatBadge.checked = Boolean(state.features.gameBadge) && effMode !== "eco";
+  renderProfileQuotaSummaryBar();
+}
+
+function applySyncMode(mode) {
+  if (mode !== "eco" && mode !== "balanced" && mode !== "full") return;
+  state.syncMode = mode;
+  safeLocalSet("ca_sync_mode_v1", mode);
+  if (mode === "eco") {
+    state.features.typing = false;
+    state.features.gameBadge = false;
+    safeLocalSet("ca_opt_typing", "0");
+    safeLocalSet("ca_opt_gameBadge", "0");
+    clearTypingActivity();
+  } else {
+    state.features.typing = true;
+    state.features.readReceipts = true;
+    state.features.gameBadge = true;
+    safeLocalSet("ca_opt_typing", "1");
+    safeLocalSet("ca_opt_readReceipts", "1");
+    safeLocalSet("ca_opt_gameBadge", "1");
+  }
+  syncSyncModeUI();
+  syncFeatureTogglesDisabledUI();
+  if (mode === "full" && state.listenersPausedReason === "idle") {
+    resumeFirestoreListenersIfPaused();
+  }
+  if (state.roomId && !state.listenersPausedReason) {
+    subscribeRoomMetadata(state.roomId);
+    subscribeMessagesStream(state.roomId, { preserveHistory: true });
+  }
+}
+
 function syncFeatureTogglesDisabledUI() {
   const lockedByEco = Boolean(state.autoEcoActive);
+  const isEcoMode = getEffectiveSyncMode() === "eco";
   if (els.featGroup) {
     els.featGroup.classList.toggle("eco-paused", lockedByEco);
   }
-  const toggles = [
-    els.prefFeatTyping,
-    els.prefFeatHeartbeat,
-    els.prefFeatRead,
-    els.prefFeatPin,
-    els.prefFeatBadge,
-    els.prefFeatGamePresence
-  ];
-  for (const el of toggles) {
-    if (el) el.disabled = lockedByEco;
-  }
+  if (els.prefFeatRead) els.prefFeatRead.disabled = lockedByEco;
+  if (els.prefFeatBadge) els.prefFeatBadge.disabled = lockedByEco || isEcoMode;
+  syncSyncModeUI();
 }
 
 function formatQuotaDayLabel(dayKey) {
@@ -1297,11 +1490,11 @@ function renderQuotaChartSvg(q) {
   svg.replaceChildren();
 
   const W = 340;
-  const H = 144;
+  const H = 120;
   const left = 34;
   const right = 330;
-  const top = 14;
-  const bottom = 118;
+  const top = 12;
+  const bottom = 96;
   const plotW = right - left;
   const plotH = bottom - top;
 
@@ -1527,6 +1720,7 @@ function renderQuotaCard(statusOverride = "", errorDetail = "") {
       ? t("quotaStatusEco", tm)
       : t("quotaStatusNormal", tm);
   }
+  renderProfileQuotaSummaryBar();
   renderStorageCard(statusOverride);
 }
 
@@ -1546,8 +1740,8 @@ function renderStorageChartSvg(st) {
 
   const left = 34;
   const right = 330;
-  const top = 14;
-  const bottom = 118;
+  const top = 12;
+  const bottom = 96;
   const plotW = right - left;
   const plotH = bottom - top;
 
@@ -1694,14 +1888,14 @@ function applyAutoEcoState(nextEcoActive, announce = false) {
       clearTimeout(state.readCursorDebounceId);
       state.readCursorDebounceId = null;
     }
-    if (state.roomId) {
+    if (state.roomId && !state.listenersPausedReason) {
       subscribeRoomMetadata(state.roomId);
     }
     if (announce && !state.camoMode) {
       showToast(t("quotaEcoActivatedToast"), false, 4500);
     }
   } else {
-    if (state.roomId) {
+    if (state.roomId && !state.listenersPausedReason) {
       subscribeRoomMetadata(state.roomId);
       startPresenceHeartbeat(true);
       if (isFeatureActive("readReceipts")) {
@@ -1979,7 +2173,9 @@ function applyLanguage() {
   }
   if (els.profileModal && !els.profileModal.classList.contains("hidden")) {
     syncPushToggleState();
+    renderActiveDevices();
   }
+  syncSyncModeUI();
   renderQuotaCard();
 }
 
@@ -2374,7 +2570,11 @@ async function signInViaWorkerCode(secretCode) {
   if (auth.currentUser && auth.currentUser.uid !== data.uid) {
     try {
       await Promise.race([
-        detachThisDevicePushFromCurrentUser(auth.currentUser, state.roomId),
+        Promise.allSettled([
+          setPresenceOffline().catch(() => {}),
+          detachThisDevicePushFromCurrentUser(auth.currentUser, state.roomId).catch(() => {}),
+          removeCurrentDeviceFromUserDoc(auth.currentUser).catch(() => {})
+        ]),
         new Promise((resolve) => setTimeout(resolve, 1500))
       ]);
     } catch {}
@@ -2383,6 +2583,9 @@ async function signInViaWorkerCode(secretCode) {
     state.roomId = null;
     state.partnerUid = null;
     state.partnerProfile = null;
+    state.memberProfileSyncedSig = "";
+    state.activeDevices = [];
+    state.devicesLastFetchedAtMs = 0;
   }
   if (data.roomCode) {
     setCachedJoinedRoom(data.uid, normalizeRoomCode(data.roomCode));
@@ -2457,21 +2660,26 @@ async function handleLogout() {
   const logoutRoomId = state.roomId;
   const offlinePromise = setPresenceOffline().catch(() => {});
   const detachPushPromise = detachThisDevicePushFromCurrentUser(logoutUser, logoutRoomId).catch(() => {});
+  const removeDevicePromise = removeCurrentDeviceFromUserDoc(logoutUser).catch(() => {});
 
   cleanupRoomListeners();
   state.roomId = null;
   state.partnerUid = null;
   state.partnerProfile = null;
+  state.memberProfileSyncedSig = "";
+  state.activeDevices = [];
+  state.devicesLastFetchedAtMs = 0;
 
   try {
     await Promise.race([
-      Promise.allSettled([offlinePromise, detachPushPromise]),
+      Promise.allSettled([offlinePromise, detachPushPromise, removeDevicePromise]),
       new Promise((resolve) => setTimeout(resolve, 1500))
     ]);
   } catch {}
 
   clearCachedJoinedRoom();
   try { localStorage.removeItem(MY_PROFILE_CACHE_KEY); } catch {}
+  try { localStorage.removeItem(MEMBER_PROF_SYNC_KEY); } catch {}
   if (auth) {
     try {
       await signOut(auth);
@@ -2479,6 +2687,60 @@ async function handleLogout() {
       console.error("Sign out error:", err);
     }
   }
+}
+
+// ==================== ACTIVE DEVICES & PERSISTENT MEMBER SYNC ====================
+const MEMBER_PROF_SYNC_KEY = "ca_member_prof_sig_v1";
+
+function detectCurrentDeviceInfo() {
+  const ua = (navigator.userAgent || "").toString();
+  const isStandalone = Boolean(
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+    window.navigator.standalone === true
+  );
+
+  let os = "Device";
+  let platform = "desktop";
+  if (/iPhone/i.test(ua)) {
+    os = "iPhone";
+    platform = "mobile";
+  } else if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) {
+    os = "iPad";
+    platform = "mobile";
+  } else if (/Android/i.test(ua)) {
+    os = "Android";
+    platform = "mobile";
+  } else if (/Windows/i.test(ua)) {
+    os = "Windows";
+    platform = "desktop";
+  } else if (/Macintosh|Mac OS X/i.test(ua)) {
+    os = "macOS";
+    platform = "desktop";
+  } else if (/Linux/i.test(ua)) {
+    os = "Linux";
+    platform = "desktop";
+  }
+
+  let browser = "Browser";
+  if (/EdgA?|EdgiOS/i.test(ua)) browser = "Edge";
+  else if (/CriOS|Chrome/i.test(ua)) browser = "Chrome";
+  else if (/FxiOS|Firefox/i.test(ua)) browser = "Firefox";
+  else if (/Safari/i.test(ua)) browser = "Safari";
+
+  const label = isStandalone ? `${os} · ${browser} PWA` : `${os} · ${browser}`;
+  return { label, platform };
+}
+
+async function removeCurrentDeviceFromUserDoc(targetUser = null) {
+  const user = targetUser || state.user || (auth && auth.currentUser);
+  if (!db || !user || !user.uid) return;
+  const deviceId = getOrCreateDeviceId();
+  try {
+    await setDoc(doc(db, "users", user.uid), {
+      devices: { [deviceId]: deleteField() },
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+  } catch {}
 }
 
 // ==================== ROOM PAIRING (2-PERSON LOCK) ====================
@@ -2496,44 +2758,58 @@ async function enterRoomById(roomId, opts = {}) {
   if (document.visibilityState === "visible") {
     clearPendingNotificationsAndBadge();
   }
+  claimActiveTab();
   if (roomChanged || !state.unsubMessages) {
     subscribeRoom(roomId);
+  } else if (!state.unsubRtdb) {
+    subscribeRtdbRoom(roomId);
   }
-  // Skip immediate setPresenceOnline() write here because the member setDoc below already writes online/presence/lastSeen
   state.lastPresenceTouchMs = Date.now();
-  startPresenceHeartbeat(true);
+  startPresenceHeartbeat(false);
 
-  const writes = [
-    setDoc(doc(db, "rooms", roomId, "members", state.user.uid), {
-      uid: state.user.uid,
-      displayName: state.myProfile.displayName,
-      statusText: state.myProfile.statusText || "",
-      avatarUrl: state.myProfile.avatarUrl || "",
-      avatarPath: state.myProfile.avatarPath || "",
-      online: true,
-      presence: "chat",
-      lastSeen: serverTimestamp(),
-      typing: false,
-      typingUpdatedAt: serverTimestamp()
-    }, { merge: true })
-  ];
-  if (!opts.skipUserDocWrite) {
+  const writes = [];
+  // Firestore members/{uid}: persistent profile fields ONLY (no presence/typing!), synced only when changed
+  const profSig = `${state.user.uid}|${roomId}|${state.myProfile.displayName || ""}|${state.myProfile.statusText || ""}|${state.myProfile.avatarUrl || ""}`;
+  if (safeLocalGet(MEMBER_PROF_SYNC_KEY, "") !== profSig) {
     writes.push(
-      setDoc(doc(db, "users", state.user.uid), {
-        roomId,
-        updatedAt: serverTimestamp()
-      }, { merge: true })
+      setDoc(doc(db, "rooms", roomId, "members", state.user.uid), {
+        uid: state.user.uid,
+        displayName: state.myProfile.displayName,
+        statusText: state.myProfile.statusText || "",
+        avatarUrl: state.myProfile.avatarUrl || "",
+        avatarPath: state.myProfile.avatarPath || ""
+      }, { merge: true }).then(() => {
+        state.memberProfileSyncedSig = profSig;
+        safeLocalSet(MEMBER_PROF_SYNC_KEY, profSig);
+      })
     );
   }
+
+  // Record this device in users/{uid}.devices[deviceId] on room enter (merged; zero background writes)
+  const deviceId = getOrCreateDeviceId();
+  const devInfo = detectCurrentDeviceInfo();
+  const userDocPatch = {
+    devices: {
+      [deviceId]: {
+        label: devInfo.label,
+        platform: devInfo.platform,
+        lastActiveAt: serverTimestamp()
+      }
+    },
+    updatedAt: serverTimestamp()
+  };
+  if (!opts.skipUserDocWrite) {
+    userDocPatch.roomId = roomId;
+  }
+  writes.push(setDoc(doc(db, "users", state.user.uid), userDocPatch, { merge: true }));
+
   await Promise.allSettled(writes);
   syncExistingPushSubscriptionToFirestore(false);
   refreshFirebaseQuota(false);
   startQuotaPolling();
 }
 
-// Room pairing UI removed — users enter shared 2-person room directly.
-
-// ==================== PRESENCE & TYPING ====================
+// ==================== RTDB PRESENCE & TYPING (/rt/{roomId}/{uid}) ====================
 async function updateMyMemberFields(fields) {
   if (!db || !state.user || !state.roomId) return;
   try {
@@ -2541,50 +2817,111 @@ async function updateMyMemberFields(fields) {
   } catch {}
 }
 
+function getMyRtdbRef(roomId = state.roomId, uid = state.user?.uid) {
+  if (!rtdb || !roomId || !uid) return null;
+  return rtdbRef(rtdb, `rt/${roomId}/${uid}`);
+}
+
+function armRtdbDisconnectAndOnline(roomId = state.roomId, uid = state.user?.uid) {
+  const myRef = getMyRtdbRef(roomId, uid);
+  if (!myRef) return Promise.resolve();
+  try {
+    rtdbOnDisconnect(myRef).update({
+      online: false,
+      presence: "offline",
+      typing: false,
+      lastSeen: rtdbServerTimestamp()
+    }).catch(() => {});
+  } catch {}
+  return rtdbUpdate(myRef, {
+    online: true,
+    presence: "chat",
+    typing: false,
+    lastSeen: rtdbServerTimestamp()
+  }).catch(() => {});
+}
+
+function cleanupRtdbListeners() {
+  try { if (state.unsubRtdb) state.unsubRtdb(); } catch {}
+  try { if (state.unsubRtdbConn) state.unsubRtdbConn(); } catch {}
+  state.unsubRtdb = null;
+  state.unsubRtdbConn = null;
+  state.partnerRtdb = null;
+}
+
+function subscribeRtdbRoom(roomId) {
+  cleanupRtdbListeners();
+  if (!rtdb || !roomId || !state.user) return;
+  const uid = state.user.uid;
+  const roomRtdbRef = rtdbRef(rtdb, `rt/${roomId}`);
+  state.unsubRtdb = rtdbOnValue(roomRtdbRef, (snap) => {
+    const val = snap && typeof snap.val === "function" ? snap.val() : null;
+    let foundPartnerRt = null;
+    if (val && typeof val === "object") {
+      for (const [k, entry] of Object.entries(val)) {
+        if (k !== uid && entry && typeof entry === "object") {
+          foundPartnerRt = { uid: k, ...entry };
+          break;
+        }
+      }
+    }
+    state.partnerRtdb = foundPartnerRt;
+    updatePartnerHeader();
+  }, () => {});
+
+  // Re-arm onDisconnect whenever RTDB connection (re)connects
+  const connRef = rtdbRef(rtdb, ".info/connected");
+  state.unsubRtdbConn = rtdbOnValue(connRef, (snap) => {
+    if (snap && snap.val() === true && state.roomId === roomId && state.user && state.user.uid === uid) {
+      if (document.visibilityState === "visible" && !state.presenceOfflineSent) {
+        armRtdbDisconnectAndOnline(roomId, uid);
+      }
+    }
+  }, () => {});
+}
+
 async function setPresenceOnline() {
   state.presenceOfflineSent = false;
   state.presenceOfflinePromise = null;
   state.lastPresenceTouchMs = Date.now();
-  await updateMyMemberFields({ online: true, presence: "chat", lastSeen: serverTimestamp() });
+  await armRtdbDisconnectAndOnline();
 }
 
-// Opportunistic presence refresh on real chat interaction (send/read) so partner doesn't send redundant push while we're actively chatting
-// Skipped automatically when Auto Eco Mode is active to eliminate extra writes.
+// Presence touch on RTDB ONLY (0 Firestore writes!)
 function touchMyPresenceIfStale(minIntervalMs = 90000) {
-  if (state.autoEcoActive) return;
-  if (!db || !state.user || !state.roomId || document.visibilityState !== "visible" || !navigator.onLine) return;
+  if (!rtdb || !state.user || !state.roomId || document.visibilityState !== "visible" || !navigator.onLine) return;
   const now = Date.now();
   if (now - (state.lastPresenceTouchMs || 0) < minIntervalMs) return;
   state.lastPresenceTouchMs = now;
   state.presenceOfflineSent = false;
   state.presenceOfflinePromise = null;
-  updateMyMemberFields({ online: true, presence: "chat", lastSeen: serverTimestamp() });
+  const myRef = getMyRtdbRef();
+  if (!myRef) return;
+  rtdbUpdate(myRef, {
+    online: true,
+    presence: "chat",
+    lastSeen: rtdbServerTimestamp()
+  }).catch(() => {});
 }
 
 function setPresenceOffline() {
-  if (!db || !state.user || !state.roomId) return Promise.resolve();
+  if (!rtdb || !state.user || !state.roomId) return Promise.resolve();
   if (state.presenceOfflineSent) return state.presenceOfflinePromise;
   state.presenceOfflineSent = true;
-  state.presenceOfflinePromise = updateMyMemberFields({
+  const myRef = getMyRtdbRef();
+  if (!myRef) return Promise.resolve();
+  state.presenceOfflinePromise = rtdbUpdate(myRef, {
     online: false,
     presence: "offline",
     typing: false,
-    lastSeen: serverTimestamp()
-  });
+    lastSeen: rtdbServerTimestamp()
+  }).catch(() => {});
   return state.presenceOfflinePromise;
 }
 
 function startPresenceHeartbeat(skipInitialWrite = false) {
   stopPresenceHeartbeat();
   if (!skipInitialWrite) setPresenceOnline();
-  if (isFeatureActive("heartbeat")) {
-    state.heartbeatId = setInterval(() => {
-      if (document.visibilityState === "visible" && navigator.onLine) {
-        setPresenceOnline();
-      }
-    }, CHAT_SETTINGS.heartbeatIntervalMs);
-  }
-
   state.presenceTickId = setInterval(() => {
     updatePartnerHeader();
   }, 20000);
@@ -2599,11 +2936,20 @@ function stopPresenceHeartbeat() {
 
 function notifyTypingActivity() {
   if (!isFeatureActive("typing") || !state.roomId || !state.user) return;
+  const myRef = getMyRtdbRef();
   const now = Date.now();
   if (!state.isTypingSent || (now - state.lastTypingPingAt) > 5000) {
     state.isTypingSent = true;
     state.lastTypingPingAt = now;
-    updateMyMemberFields({ typing: true, typingUpdatedAt: serverTimestamp() });
+    if (myRef) {
+      rtdbUpdate(myRef, {
+        online: true,
+        presence: "chat",
+        typing: true,
+        typingUpdatedAt: rtdbServerTimestamp(),
+        lastSeen: rtdbServerTimestamp()
+      }).catch(() => {});
+    }
     if (isFeatureActive("readReceipts")) {
       markVisiblePartnerMessagesRead({ forceVisible: true });
     }
@@ -2620,8 +2966,38 @@ function clearTypingActivity() {
   state.lastTypingPingAt = 0;
   if (state.isTypingSent) {
     state.isTypingSent = false;
-    updateMyMemberFields({ typing: false, typingUpdatedAt: serverTimestamp() });
+    const myRef = getMyRtdbRef();
+    if (myRef) {
+      rtdbUpdate(myRef, {
+        typing: false,
+        typingUpdatedAt: rtdbServerTimestamp()
+      }).catch(() => {});
+    }
   }
+}
+
+function getPartnerEffectivePresence() {
+  const rt = state.partnerRtdb;
+  const p = state.partnerProfile;
+  if (rt && typeof rt === "object") {
+    return {
+      online: Boolean(rt.online),
+      presence: rt.presence || (rt.online ? "chat" : "offline"),
+      lastSeenMs: toTimestampMs(rt.lastSeen),
+      typing: Boolean(rt.typing),
+      typingUpdatedMs: toTimestampMs(rt.typingUpdatedAt)
+    };
+  }
+  if (p && typeof p === "object") {
+    return {
+      online: Boolean(p.online),
+      presence: p.presence || (p.online ? "chat" : "offline"),
+      lastSeenMs: toTimestampMs(p.lastSeen),
+      typing: Boolean(p.typing),
+      typingUpdatedMs: toTimestampMs(p.typingUpdatedAt)
+    };
+  }
+  return { online: false, presence: "offline", lastSeenMs: 0, typing: false, typingUpdatedMs: 0 };
 }
 
 function formatRelativeLastSeen(lastSeenDate) {
@@ -2663,16 +3039,17 @@ function updatePartnerHeader() {
     els.partnerAvatarFallback.textContent = name.charAt(0).toUpperCase();
   }
 
-  const lastSeenDate = p.lastSeen && typeof p.lastSeen.toDate === "function" ? p.lastSeen.toDate() : null;
-  const ageMs = lastSeenDate ? Date.now() - lastSeenDate.getTime() : Infinity;
-  const isFresh = ageMs <= CHAT_SETTINGS.offlineThresholdMs;
-  const rawPresence = p.presence || (p.online ? "chat" : "offline");
+  const eff = getPartnerEffectivePresence();
+  const lastSeenDate = eff.lastSeenMs > 0 ? new Date(eff.lastSeenMs) : null;
+  const ageMs = eff.lastSeenMs > 0 ? Date.now() - eff.lastSeenMs : Infinity;
+  // RTDB onDisconnect flips offline automatically; allow fresh online state directly from RTDB
+  const isFresh = Boolean(state.partnerRtdb && eff.online) || (ageMs <= CHAT_SETTINGS.offlineThresholdMs);
+  const rawPresence = eff.presence || (eff.online ? "chat" : "offline");
   const mode = isFresh ? rawPresence : "offline";
   const isInChat = mode === "chat";
   const isInGame = mode === "game";
 
-  const typingDate = p.typingUpdatedAt && typeof p.typingUpdatedAt.toDate === "function" ? p.typingUpdatedAt.toDate() : null;
-  const isTyping = isInChat && Boolean(p.typing) && (!typingDate || Date.now() - typingDate.getTime() < 7500);
+  const isTyping = isInChat && eff.typing && (!eff.typingUpdatedMs || Date.now() - eff.typingUpdatedMs < 7500);
 
   const wasTypingHidden = els.typingIndicator.classList.contains("hidden");
   const wasNearBot = isNearBottom() || performance.now() <= state.initialScrollUntilMs;
@@ -2697,6 +3074,93 @@ function updatePartnerHeader() {
     els.partnerSub.classList.remove("typing-text");
     els.partnerSub.textContent = lastSeenDate ? formatRelativeLastSeen(lastSeenDate) : t("offline");
   }
+}
+
+// ==================== IDLE AUTO-PAUSE (24H) & SINGLE ACTIVE TAB ====================
+const IDLE_AUTO_PAUSE_MS = 5 * 60 * 1000;   // 5 minutes of no interaction
+const HIDDEN_AUTO_PAUSE_MS = 90 * 1000;     // 90 seconds while hidden
+const TAB_INSTANCE_ID = `chat_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+let activeTabChannel = null;
+
+function initSingleActiveTabChannel() {
+  if (activeTabChannel || typeof BroadcastChannel === "undefined") return;
+  try {
+    activeTabChannel = new BroadcastChannel("coral_active_tab");
+    activeTabChannel.addEventListener("message", (ev) => {
+      const msg = ev && ev.data;
+      if (!msg || msg.type !== "CLAIM_ACTIVE" || msg.tabId === TAB_INSTANCE_ID) return;
+      if (msg.scope === "chat") {
+        pauseFirestoreListeners("other_tab");
+      }
+    });
+  } catch {}
+}
+
+function claimActiveTab() {
+  initSingleActiveTabChannel();
+  if (activeTabChannel) {
+    try {
+      activeTabChannel.postMessage({ type: "CLAIM_ACTIVE", tabId: TAB_INSTANCE_ID, scope: "chat", at: Date.now() });
+    } catch {}
+  }
+}
+
+function clearHiddenAutoPauseTimer() {
+  if (state.hiddenAutoPauseTimerId) {
+    clearTimeout(state.hiddenAutoPauseTimerId);
+    state.hiddenAutoPauseTimerId = null;
+  }
+}
+
+function scheduleHiddenAutoPause() {
+  clearHiddenAutoPauseTimer();
+  if (!isIdleAutoPauseEnabled() || !state.roomId || !state.user) return;
+  state.hiddenAutoPauseTimerId = setTimeout(() => {
+    state.hiddenAutoPauseTimerId = null;
+    if (document.visibilityState !== "visible" && isIdleAutoPauseEnabled() && state.roomId) {
+      pauseFirestoreListeners("hidden");
+    }
+  }, HIDDEN_AUTO_PAUSE_MS);
+}
+
+function pauseFirestoreListeners(reason = "idle") {
+  if (!state.roomId) return;
+  try { if (state.unsubRoom) state.unsubRoom(); } catch {}
+  try { if (state.unsubMembers) state.unsubMembers(); } catch {}
+  try { if (state.unsubMessages) state.unsubMessages(); } catch {}
+  state.unsubRoom = null;
+  state.unsubMembers = null;
+  state.unsubMessages = null;
+  clearStreamTimers();
+  state.listenersPausedReason = reason;
+}
+
+function resumeFirestoreListenersIfPaused() {
+  if (!state.listenersPausedReason || !state.roomId || !state.user || !state.sessionUnlocked) return;
+  const targetRoomId = state.roomId;
+  state.listenersPausedReason = null;
+  claimActiveTab();
+  subscribeRoomMetadata(targetRoomId);
+  subscribeMembersStream(targetRoomId);
+  subscribeMessagesStream(targetRoomId, { preserveHistory: true });
+  if (!state.unsubRtdb) {
+    subscribeRtdbRoom(targetRoomId);
+  }
+}
+
+function startIdleAutoPauseLoop() {
+  if (state.idleAutoPauseCheckId) clearInterval(state.idleAutoPauseCheckId);
+  state.idleAutoPauseCheckId = setInterval(() => {
+    if (!state.roomId || !state.user || !state.sessionUnlocked) return;
+    if (!isIdleAutoPauseEnabled()) {
+      if (state.listenersPausedReason === "idle") resumeFirestoreListenersIfPaused();
+      return;
+    }
+    if (state.listenersPausedReason) return;
+    if (document.visibilityState === "visible" && (Date.now() - state.lastUserActivityMs) >= IDLE_AUTO_PAUSE_MS) {
+      pauseFirestoreListeners("idle");
+    }
+  }, 15000);
 }
 
 // ==================== REALTIME SUBSCRIPTIONS & PAGINATION ====================
@@ -2738,6 +3202,9 @@ function cleanupRoomListeners() {
   state.unsubRoom = null;
   state.unsubMembers = null;
   state.unsubMessages = null;
+  state.listenersPausedReason = null;
+  cleanupRtdbListeners();
+  clearHiddenAutoPauseTimer();
   clearStreamTimers();
   clearReadCursorTimers();
   stopPresenceHeartbeat();
@@ -3138,8 +3605,11 @@ function subscribeRoom(roomId) {
   // 0. Room metadata (readCursor + pinnedMessage + lastMessageAt watchdog)
   subscribeRoomMetadata(roomId);
 
-  // 1. Members (partner profile, presence, typing)
+  // 1. Members (persistent profile, pushSubscriptions, silentAlert)
   subscribeMembersStream(roomId);
+
+  // 1b. RTDB ephemeral presence & typing (/rt/{roomId}/{uid} — 0 Firestore quota)
+  subscribeRtdbRoom(roomId);
 
   // 2. Live newest page of messages (ordered by serverTimestamp)
   subscribeMessagesStream(roomId, { preserveHistory: false });
@@ -5469,12 +5939,10 @@ function readPushCooldownState(cdKey) {
 }
 
 function getPartnerPresenceMode() {
-  const p = state.partnerProfile;
-  if (!p) return "offline";
-  const lastSeenDate = p.lastSeen && typeof p.lastSeen.toDate === "function" ? p.lastSeen.toDate() : null;
-  const ageMs = lastSeenDate ? Date.now() - lastSeenDate.getTime() : Infinity;
-  const isFresh = ageMs <= CHAT_SETTINGS.offlineThresholdMs;
-  const rawPresence = p.presence || (p.online ? "chat" : "offline");
+  const eff = getPartnerEffectivePresence();
+  const ageMs = eff.lastSeenMs > 0 ? Date.now() - eff.lastSeenMs : Infinity;
+  const isFresh = Boolean(state.partnerRtdb && eff.online) || (ageMs <= CHAT_SETTINGS.offlineThresholdMs);
+  const rawPresence = eff.presence || (eff.online ? "chat" : "offline");
   return isFresh ? rawPresence : "offline";
 }
 
@@ -5569,12 +6037,13 @@ async function maybeSendPartnerPush() {
   );
   if (subs.length === 0) return;
 
-  // Skip push if partner is actively typing, actively in chat (matching green Online dot + read/message activity),
-  // or recently seen in game. If partner explicitly went offline (left/minimized chat), push immediately.
+  // Skip push if partner is actively typing, actively in chat (from RTDB with Firestore fallback + read/message activity),
+  // or recently seen in game. If partner explicitly went offline (left/minimized chat or RTDB onDisconnect), push immediately.
   const now = Date.now();
   const offlineThresholdMs = Number(CHAT_SETTINGS.offlineThresholdMs) || 240000;
-  const rawPresence = p.presence || (p.online ? "chat" : "offline");
-  const partnerLastSeenMs = toTimestampMs(p.lastSeen);
+  const eff = getPartnerEffectivePresence();
+  const rawPresence = eff.presence || (eff.online ? "chat" : "offline");
+  const partnerLastSeenMs = eff.lastSeenMs;
   const partnerReadMs = Number(state.partnerReadCursorMs) || 0;
   let partnerLastMsgMs = 0;
   if (Array.isArray(state.liveMessages)) {
@@ -5590,11 +6059,11 @@ async function maybeSendPartnerPush() {
   const partnerLastActiveMs = Math.max(partnerLastSeenMs, partnerReadMs, partnerLastMsgMs);
   const activeAgeMs = partnerLastActiveMs > 0 ? now - partnerLastActiveMs : Infinity;
   const seenAgeMs = partnerLastSeenMs > 0 ? now - partnerLastSeenMs : Infinity;
-  const typingUpdatedMs = toTimestampMs(p.typingUpdatedAt);
-  const isActivelyTyping = Boolean(p.typing) && typingUpdatedMs > 0 && (now - typingUpdatedMs <= 15000);
+  const isActivelyTyping = eff.typing && eff.typingUpdatedMs > 0 && (now - eff.typingUpdatedMs <= 15000);
+  const rtdbOnlineInChat = Boolean(state.partnerRtdb && eff.online && rawPresence === "chat");
 
   if (isActivelyTyping) return;
-  if (rawPresence === "chat" && activeAgeMs <= offlineThresholdMs) return;
+  if (rawPresence === "chat" && (rtdbOnlineInChat || activeAgeMs <= offlineThresholdMs)) return;
   if (rawPresence === "game" && seenAgeMs <= Math.min(60000, offlineThresholdMs)) return;
 
   if (state.pushInFlight) return;
@@ -5694,6 +6163,9 @@ function isSleepGuardEligible() {
 function recordUserActivity() {
   if (state.sleepGuardOpen) return;
   state.lastUserActivityMs = Date.now();
+  if (state.listenersPausedReason && document.visibilityState === "visible") {
+    resumeFirestoreListenersIfPaused();
+  }
 }
 
 function closeSleepGuardModal() {
@@ -5756,7 +6228,200 @@ function startSleepGuardLoop() {
   state.sleepGuardCheckId = setInterval(checkSleepGuard, 5000);
 }
 
-// ==================== PROFILE MODAL ====================
+// ==================== ACTIVE DEVICES UI & 2-TAB PROFILE MODAL ====================
+function formatDeviceRelativeTime(tsMs, isCurrent) {
+  if (isCurrent) return t("deviceActiveNow");
+  if (!tsMs || tsMs <= 0) return t("deviceActiveNow");
+  const diffSec = Math.max(0, Math.floor((Date.now() - tsMs) / 1000));
+  if (diffSec < 120) return t("deviceActiveNow");
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return t("deviceAgoMins", mins);
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return t("deviceAgoHrs", hrs);
+  const days = Math.floor(hrs / 24);
+  return t("deviceAgoDays", days);
+}
+
+function renderActiveDevices() {
+  const listEl = els.activeDevicesList;
+  const currentId = getOrCreateDeviceId();
+  let items = Array.isArray(state.activeDevices) ? [...state.activeDevices] : [];
+  if (items.length === 0 && state.user) {
+    const cur = detectCurrentDeviceInfo();
+    items = [{
+      id: currentId,
+      label: cur.label,
+      platform: cur.platform,
+      lastActiveMs: Date.now()
+    }];
+  }
+  items.sort((a, b) => {
+    if (a.id === currentId && b.id !== currentId) return -1;
+    if (b.id === currentId && a.id !== currentId) return 1;
+    return (b.lastActiveMs || 0) - (a.lastActiveMs || 0);
+  });
+
+  if (els.activeDevicesBadge) {
+    els.activeDevicesBadge.textContent = String(items.length);
+  }
+  renderProfileQuotaSummaryBar();
+  if (!listEl) return;
+  listEl.replaceChildren();
+
+  if (items.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "devices-empty";
+    empty.textContent = t("devicesEmpty");
+    listEl.appendChild(empty);
+    return;
+  }
+
+  for (const dev of items) {
+    const isCurrent = dev.id === currentId;
+    const row = document.createElement("div");
+    row.className = "device-row";
+
+    const icon = document.createElement("span");
+    icon.className = "device-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = dev.platform === "mobile" ? "📱" : "💻";
+
+    const info = document.createElement("div");
+    info.className = "device-info";
+
+    const labelLine = document.createElement("div");
+    labelLine.className = "device-label-line";
+
+    const labelEl = document.createElement("span");
+    labelEl.className = "device-label";
+    labelEl.textContent = dev.label || "Device";
+    labelEl.title = dev.label || "Device";
+    labelLine.appendChild(labelEl);
+
+    if (isCurrent) {
+      const pill = document.createElement("span");
+      pill.className = "device-this-pill";
+      pill.textContent = t("deviceThisLabel");
+      labelLine.appendChild(pill);
+    }
+
+    const timeEl = document.createElement("span");
+    timeEl.className = "device-time tabular";
+    timeEl.textContent = formatDeviceRelativeTime(dev.lastActiveMs, isCurrent);
+
+    info.append(labelLine, timeEl);
+    row.append(icon, info);
+
+    if (!isCurrent) {
+      const rmBtn = document.createElement("button");
+      rmBtn.type = "button";
+      rmBtn.className = "device-remove-btn";
+      rmBtn.textContent = t("deviceRemoveBtn");
+      rmBtn.addEventListener("click", () => removeActiveDevice(dev.id, rmBtn));
+      row.appendChild(rmBtn);
+    }
+
+    listEl.appendChild(row);
+  }
+}
+
+async function loadActiveDevices(force = false) {
+  if (!db || !state.user || state.devicesFetchInFlight) return;
+  const now = Date.now();
+  if (!force && state.devicesLastFetchedAtMs > 0 && (now - state.devicesLastFetchedAtMs) < 60000) {
+    renderActiveDevices();
+    return;
+  }
+  state.devicesFetchInFlight = true;
+  if (els.devicesRefreshBtn) els.devicesRefreshBtn.disabled = true;
+  try {
+    const snap = await withTimeout(getDoc(doc(db, "users", state.user.uid)), 5000);
+    const data = snap && snap.exists() ? snap.data() : null;
+    const rawMap = data && data.devices && typeof data.devices === "object" ? data.devices : {};
+    const list = [];
+    for (const [id, entry] of Object.entries(rawMap)) {
+      if (!entry || typeof entry !== "object") continue;
+      list.push({
+        id,
+        label: String(entry.label || "Device"),
+        platform: entry.platform === "mobile" ? "mobile" : "desktop",
+        lastActiveMs: toTimestampMs(entry.lastActiveAt)
+      });
+    }
+    const curId = getOrCreateDeviceId();
+    if (!list.some((d) => d.id === curId)) {
+      const curInfo = detectCurrentDeviceInfo();
+      list.unshift({
+        id: curId,
+        label: curInfo.label,
+        platform: curInfo.platform,
+        lastActiveMs: Date.now()
+      });
+    }
+    state.activeDevices = list;
+    state.devicesLastFetchedAtMs = Date.now();
+    renderActiveDevices();
+  } catch {
+    renderActiveDevices();
+  } finally {
+    state.devicesFetchInFlight = false;
+    if (els.devicesRefreshBtn) els.devicesRefreshBtn.disabled = false;
+  }
+}
+
+async function removeActiveDevice(deviceId, btnEl) {
+  if (!db || !state.user || !deviceId) return;
+  if (btnEl) btnEl.disabled = true;
+  try {
+    const ops = [
+      setDoc(doc(db, "users", state.user.uid), {
+        devices: { [deviceId]: deleteField() },
+        updatedAt: serverTimestamp()
+      }, { merge: true })
+    ];
+    if (state.roomId && state.myMemberData?.pushSubscriptions?.[deviceId]) {
+      ops.push(
+        setDoc(doc(db, "rooms", state.roomId, "members", state.user.uid), {
+          pushSubscriptions: { [deviceId]: deleteField() }
+        }, { merge: true })
+      );
+    }
+    await Promise.allSettled(ops);
+    state.activeDevices = state.activeDevices.filter((d) => d.id !== deviceId);
+    renderActiveDevices();
+    showToast(t("deviceRemovedToast"));
+  } catch (err) {
+    if (btnEl) btnEl.disabled = false;
+    showToast(err && err.message ? err.message : t("errGeneric"), true);
+  }
+}
+
+function switchProfileTab(tabName = "general") {
+  const next = tabName === "usage" ? "usage" : "general";
+  state.profileTab = next;
+  const isGeneral = next === "general";
+  if (els.profileTabBtnGeneral) {
+    els.profileTabBtnGeneral.classList.toggle("active", isGeneral);
+    els.profileTabBtnGeneral.setAttribute("aria-selected", isGeneral ? "true" : "false");
+  }
+  if (els.profileTabBtnUsage) {
+    els.profileTabBtnUsage.classList.toggle("active", !isGeneral);
+    els.profileTabBtnUsage.setAttribute("aria-selected", !isGeneral ? "true" : "false");
+  }
+  if (els.profilePanelGeneral) els.profilePanelGeneral.classList.toggle("hidden", !isGeneral);
+  if (els.profilePanelUsage) els.profilePanelUsage.classList.toggle("hidden", isGeneral);
+  const body = els.profileModal && els.profileModal.querySelector(".profile-modal-body");
+  if (body) body.scrollTop = 0;
+
+  if (!isGeneral) {
+    syncSyncModeUI();
+    renderQuotaCard();
+    refreshFirebaseQuota(false);
+    renderActiveDevices();
+    loadActiveDevices(false);
+  }
+}
+
 function openProfileModal() {
   closeAllPopovers();
   state.pendingAvatarBlob = null;
@@ -5767,15 +6432,16 @@ function openProfileModal() {
   if (els.prefAppBadgeToggle) els.prefAppBadgeToggle.checked = Boolean(state.appBadgeEnabled);
   if (els.prefAutoHideToggle) els.prefAutoHideToggle.checked = Boolean(state.autoHideOnExit);
   if (els.prefSleepGuardToggle) els.prefSleepGuardToggle.checked = Boolean(state.sleepGuardEnabled);
-  if (els.prefFeatTyping) els.prefFeatTyping.checked = Boolean(state.features.typing);
-  if (els.prefFeatHeartbeat) els.prefFeatHeartbeat.checked = Boolean(state.features.heartbeat);
   if (els.prefFeatRead) els.prefFeatRead.checked = Boolean(state.features.readReceipts);
-  if (els.prefFeatPin) els.prefFeatPin.checked = Boolean(state.features.realtimePin);
-  if (els.prefFeatBadge) els.prefFeatBadge.checked = Boolean(state.features.gameBadge);
-  if (els.prefFeatGamePresence) els.prefFeatGamePresence.checked = Boolean(state.features.gamePresence);
+  if (els.prefFeatBadge) els.prefFeatBadge.checked = Boolean(state.features.gameBadge) && getEffectiveSyncMode() !== "eco";
+  if (els.advancedOverridesCard) els.advancedOverridesCard.open = false;
   syncPushToggleState();
+  syncFeatureTogglesDisabledUI();
   renderQuotaCard();
   refreshFirebaseQuota(false);
+  renderActiveDevices();
+  loadActiveDevices(false);
+  switchProfileTab("general");
 
   if (state.myProfile.avatarUrl && isSafeUrl(state.myProfile.avatarUrl)) {
     els.myAvatarPreview.src = state.myProfile.avatarUrl;
@@ -5848,6 +6514,9 @@ async function handleSaveProfile(e) {
 
     if (state.roomId) {
       await updateMyMemberFields({ displayName: newName, statusText: newStatus, avatarUrl, avatarPath });
+      const profSig = `${state.user.uid}|${state.roomId}|${newName}|${newStatus}|${avatarUrl}`;
+      state.memberProfileSyncedSig = profSig;
+      safeLocalSet(MEMBER_PROF_SYNC_KEY, profSig);
     }
 
     state.pendingAvatarBlob = null;
@@ -6233,10 +6902,20 @@ function initEvents() {
   ["pointerdown", "keydown", "input", "touchstart"].forEach((evName) => {
     document.addEventListener(evName, recordUserActivity, { passive: true });
   });
+  let lastMouseMoveActMs = 0;
+  document.addEventListener("mousemove", () => {
+    const now = Date.now();
+    if (now - lastMouseMoveActMs >= 2000) {
+      lastMouseMoveActMs = now;
+      recordUserActivity();
+    }
+  }, { passive: true });
   if (els.timeline) {
     els.timeline.addEventListener("scroll", recordUserActivity, { passive: true });
   }
   startSleepGuardLoop();
+  startIdleAutoPauseLoop();
+  initSingleActiveTabChannel();
 
   const bindFeatureToggle = (el, key, onChange) => {
     if (!el) return;
@@ -6247,21 +6926,35 @@ function initEvents() {
       if (onChange) onChange(val);
     });
   };
-  bindFeatureToggle(els.prefFeatTyping, "typing", (val) => {
-    if (!val) clearTypingActivity();
-  });
-  bindFeatureToggle(els.prefFeatHeartbeat, "heartbeat", () => {
-    if (state.roomId) startPresenceHeartbeat();
-  });
   bindFeatureToggle(els.prefFeatRead, "readReceipts", (val) => {
-    if (state.roomId) subscribeRoomMetadata(state.roomId);
+    if (state.roomId && !state.listenersPausedReason) subscribeRoomMetadata(state.roomId);
     if (val) markVisiblePartnerMessagesRead();
   });
-  bindFeatureToggle(els.prefFeatPin, "realtimePin", () => {
-    if (state.roomId) subscribeRoomMetadata(state.roomId);
-  });
   bindFeatureToggle(els.prefFeatBadge, "gameBadge");
-  bindFeatureToggle(els.prefFeatGamePresence, "gamePresence");
+
+  // Sync Mode 3-pill selector
+  [
+    [els.syncModeEcoBtn, "eco"],
+    [els.syncModeBalancedBtn, "balanced"],
+    [els.syncModeFullBtn, "full"]
+  ].forEach(([btn, mode]) => {
+    if (!btn) return;
+    btn.addEventListener("click", () => applySyncMode(mode));
+  });
+
+  // Profile modal 2-tab bar & summary bar
+  if (els.profileTabBtnGeneral) {
+    els.profileTabBtnGeneral.addEventListener("click", () => switchProfileTab("general"));
+  }
+  if (els.profileTabBtnUsage) {
+    els.profileTabBtnUsage.addEventListener("click", () => switchProfileTab("usage"));
+  }
+  if (els.profileQuotaSummaryBtn) {
+    els.profileQuotaSummaryBtn.addEventListener("click", () => switchProfileTab("usage"));
+  }
+  if (els.devicesRefreshBtn) {
+    els.devicesRefreshBtn.addEventListener("click", () => loadActiveDevices(true));
+  }
 
   // iOS Safari / PWA soft-keyboard viewport lock (full-height iframe + padding-bottom keyboard inset)
   {
@@ -6464,8 +7157,12 @@ function initEvents() {
   syncConn();
 
   window.addEventListener("focus", () => {
+    state.lastUserActivityMs = Date.now();
+    clearHiddenAutoPauseTimer();
     setDesktopTabUnreadDot(false);
     if (state.roomId && state.sessionUnlocked) {
+      claimActiveTab();
+      resumeFirestoreListenersIfPaused();
       clearPendingNotificationsAndBadge();
       markVisiblePartnerMessagesRead({ forceVisible: true });
     }
@@ -6479,6 +7176,7 @@ function initEvents() {
     if (!event.data) return;
     if (event.data.type === "CORAL_CHAT_RESUMED") {
       state.lastUserActivityMs = Date.now();
+      clearHiddenAutoPauseTimer();
       setDesktopTabUnreadDot(false);
       if (!state.user) return;
       if (state.sessionUnlocked && !isSessionValid()) {
@@ -6487,6 +7185,8 @@ function initEvents() {
       }
       if (state.roomId && state.sessionUnlocked) {
         touchSessionAccess();
+        claimActiveTab();
+        resumeFirestoreListenersIfPaused();
         setPresenceOnline();
         clearPendingNotificationsAndBadge();
         markVisiblePartnerMessagesRead({ forceVisible: true });
@@ -6499,6 +7199,7 @@ function initEvents() {
     if (document.visibilityState === "visible") {
       const hiddenDurationMs = state.lastHiddenAtMs > 0 ? (Date.now() - state.lastHiddenAtMs) : 0;
       state.lastHiddenAtMs = 0;
+      clearHiddenAutoPauseTimer();
       state.lastUserActivityMs = Date.now();
       setDesktopTabUnreadDot(false);
       if (!state.user) return;
@@ -6508,10 +7209,13 @@ function initEvents() {
       }
       if (state.roomId && state.sessionUnlocked) {
         touchSessionAccess();
+        claimActiveTab();
+        const wasPaused = Boolean(state.listenersPausedReason);
+        resumeFirestoreListenersIfPaused();
         setPresenceOnline();
         clearPendingNotificationsAndBadge();
         markVisiblePartnerMessagesRead({ forceVisible: true });
-        if (!state.unsubMessages || hiddenDurationMs >= 4000) {
+        if (!wasPaused && (!state.unsubMessages || hiddenDurationMs >= 4000)) {
           checkRoomFreshnessOnResume();
         }
         refreshFirebaseQuota(false);
@@ -6523,7 +7227,10 @@ function initEvents() {
         if (state.sessionUnlocked && isSessionValid()) {
           touchSessionAccess();
         }
-        if (state.roomId) setPresenceOffline();
+        if (state.roomId) {
+          setPresenceOffline();
+          scheduleHiddenAutoPause();
+        }
       }
       if (state.autoHideOnExit && CHAT_SETTINGS.autoHideOnAppSwitch !== false && !state.pickingMedia) {
         triggerQuickEscape();

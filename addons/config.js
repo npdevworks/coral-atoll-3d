@@ -5,6 +5,7 @@ export const FIREBASE_CONFIG = {
   apiKey: "AIzaSyBu0Zw78YVp60Y6ceEryd10OeUuttMIsEI",
   authDomain: "coral-private.firebaseapp.com",
   projectId: "coral-private",
+  databaseURL: "https://coral-private-default-rtdb.asia-southeast1.firebasedatabase.app",
   storageBucket: "coral-private.firebasestorage.app",
   messagingSenderId: "279909307219",
   appId: "1:279909307219:web:bff1b01fd57a588bbb87a6"
@@ -23,9 +24,9 @@ export const CHAT_SETTINGS = {
   decoyAccessCode: "0000",          // รหัสหลอก: พิมพ์แล้วเปิดหน้า System Diagnostics ปลอม
   autoHideOnAppSwitch: true,        // ซ่อนแชทกลับหน้าเกมอัตโนมัติเมื่อสลับแอปหรือล็อกหน้าจอ
   pageSize: 20,                     // โหลดข้อความทีละ 20 ข้อความ (สมดุลระหว่างความลื่นกับโควตา)
-  heartbeatIntervalMs: 180000,      // ส่ง heartbeat ทุก 3 นาที (เมื่อเปิดใช้)
+  heartbeatIntervalMs: 180000,      // (เลิกใช้งานบน Firestore แล้ว — presence อยู่บน RTDB)
   offlineThresholdMs: 240000,       // เกิน 4 นาทีถือว่าออฟไลน์
-  typingTimeoutMs: 2000,            // หยุดพิมพ์เกิน 2 วินาทีให้เคลียร์สถานะกำลังพิมพ์
+  typingTimeoutMs: 2000,            // หยุดพิมพ์เกิน 2 วินาทีให้เคลียร์สถานะกำลังพิมพ์ (บน RTDB)
   maxImageDimension: 1920,
   maxImageBytes: 1500 * 1024,
   maxAvatarDimension: 400,
@@ -40,8 +41,9 @@ export const CHAT_SETTINGS = {
     ".mp4", ".mov", ".m4v", ".webm"
   ],
   reactions: ["👍", "❤️", "😂", "😮", "😢", "🔥"],
+  defaultSyncMode: "balanced",
   defaultFeatures: {
-    typing: false,
+    typing: true,
     heartbeat: false,
     readReceipts: true,
     realtimePin: false,
