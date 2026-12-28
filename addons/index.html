@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
-  <link rel="modulepreload" href="./config.js?v=58" />
-  <link rel="modulepreload" href="./app.js?v=58" />
-  <link rel="stylesheet" href="./style.css?v=58" />
+  <link rel="modulepreload" href="./config.js?v=59" />
+  <link rel="modulepreload" href="./app.js?v=59" />
+  <link rel="stylesheet" href="./style.css?v=59" />
   <style>
     html.session-fast-open #view-auth { display: none !important; }
     html.session-fast-open #view-chat.hidden { display: flex !important; }
@@ -184,10 +184,12 @@
             <line x1="20" y1="20" x2="16.2" y2="16.2"/>
           </svg>
         </button>
-        <button id="quick-lock-btn" class="icon-btn minimal-icon" type="button" aria-label="Lock">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="4" y="11" width="16" height="10" rx="2"/>
-            <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+        <button id="quick-lock-btn" class="icon-btn minimal-icon" type="button" aria-label="Switch Account" title="Switch Account">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="9" cy="8" r="3.2"/>
+            <path d="M2.8 19.5c0-3.1 2.7-5 6.2-5s6.2 1.9 6.2 5"/>
+            <circle cx="17" cy="9" r="2.5"/>
+            <path d="M16.5 14.5c2.6.2 4.7 1.8 4.7 4.5"/>
           </svg>
         </button>
         <button id="open-profile-btn" class="icon-btn minimal-icon" type="button" aria-label="Profile">
@@ -474,15 +476,11 @@
             </div>
           </div>
 
-          <button id="profile-quota-summary-btn" class="quota-summary-bar" type="button">
-            <span id="profile-quota-summary-text" class="quota-summary-text tabular">Quota: — · Balanced · 1 device</span>
-            <span class="quota-summary-chevron" aria-hidden="true">›</span>
-          </button>
         </div>
 
         <!-- TAB 2: Usage & Quota -->
         <div id="profile-panel-usage" class="profile-tab-panel hidden" role="tabpanel">
-          <!-- Sync Mode Card -->
+          <!-- 1. Sync Mode Card (Default: Full) -->
           <div class="quota-card sync-mode-card">
             <div class="quota-card-head">
               <div class="quota-head-left">
@@ -492,17 +490,73 @@
             </div>
             <div id="sync-mode-group" class="sync-mode-pills" role="radiogroup" aria-label="Sync Mode">
               <button id="sync-mode-eco" class="sync-mode-btn" type="button" data-mode="eco" aria-pressed="false" data-i18n="syncModeEco">Eco</button>
-              <button id="sync-mode-balanced" class="sync-mode-btn active" type="button" data-mode="balanced" aria-pressed="true" data-i18n="syncModeBalanced">Balanced</button>
-              <button id="sync-mode-full" class="sync-mode-btn" type="button" data-mode="full" aria-pressed="false" data-i18n="syncModeFull">Full</button>
+              <button id="sync-mode-balanced" class="sync-mode-btn" type="button" data-mode="balanced" aria-pressed="false" data-i18n="syncModeBalanced">Balanced</button>
+              <button id="sync-mode-full" class="sync-mode-btn active" type="button" data-mode="full" aria-pressed="true" data-i18n="syncModeFull">Full</button>
             </div>
             <div id="sync-mode-desc" class="quota-status-note"></div>
           </div>
 
-          <!-- Billable Metrics Card -->
+          <!-- 2. Active Devices Card -->
+          <div id="active-devices-card" class="quota-card devices-card">
+            <div class="quota-card-head">
+              <div class="quota-head-left">
+                <span class="quota-card-title" data-i18n="devicesCardTitle">📱 อุปกรณ์ที่เข้าสู่ระบบ</span>
+                <span id="active-devices-badge" class="devices-count-badge tabular">1</span>
+              </div>
+              <button id="devices-refresh-btn" class="quota-refresh-btn" type="button" aria-label="Refresh devices" title="Refresh">↻</button>
+            </div>
+            <div id="active-devices-list" class="devices-list"></div>
+          </div>
+
+          <!-- 3. Realtime Database Card -->
+          <div id="rtdb-quota-card" class="quota-card quota-fb-card">
+            <div class="quota-card-head">
+              <div class="quota-head-left">
+                <span class="quota-card-title" data-i18n="rtdbCardTitle">⚡ Realtime Database</span>
+                <span id="rtdb-period-label" class="quota-period-pill tabular"></span>
+              </div>
+              <button id="rtdb-refresh-btn" class="quota-refresh-btn" type="button" aria-label="Refresh Realtime Database usage" title="Refresh">↻</button>
+            </div>
+
+            <div class="quota-legend-grid">
+              <div class="quota-legend-item active static">
+                <span class="quota-legend-label" data-i18n="rtdbDownloadLabel">Download</span>
+                <span class="quota-legend-val-row tabular">
+                  <span class="quota-check rtdb-down" aria-hidden="true">✓</span>
+                  <strong id="rtdb-egress-total" class="quota-val rtdb-down">—</strong>
+                  <small id="rtdb-egress-pct" class="quota-rem-pct"></small>
+                </span>
+              </div>
+              <div class="quota-legend-item active static">
+                <span class="quota-legend-label" data-i18n="rtdbStoredLabel">Stored</span>
+                <span class="quota-legend-val-row tabular">
+                  <span class="quota-check rtdb-stored" aria-hidden="true">●</span>
+                  <strong id="rtdb-stored-total" class="quota-val rtdb-stored">—</strong>
+                  <small id="rtdb-stored-pct" class="quota-rem-pct"></small>
+                </span>
+              </div>
+              <div class="quota-legend-item active static">
+                <span class="quota-legend-label" data-i18n="rtdbConnLabel">Connections</span>
+                <span class="quota-legend-val-row tabular">
+                  <span class="quota-check rtdb-conn" aria-hidden="true">●</span>
+                  <strong id="rtdb-conn-total" class="quota-val rtdb-conn">—</strong>
+                </span>
+              </div>
+            </div>
+
+            <div class="quota-chart-wrap">
+              <svg id="rtdb-chart-svg" class="quota-chart-svg" viewBox="0 0 340 120" role="img" aria-label="Realtime Database daily download cumulative chart"></svg>
+              <div class="quota-chart-caption" data-i18n="rtdbChartCaption">Download today (cumulative • PST • 360 MB/day)</div>
+            </div>
+
+            <div id="rtdb-status-note" class="quota-status-note"></div>
+          </div>
+
+          <!-- 4. Cloud Firestore Card -->
           <div id="quota-status-card" class="quota-card quota-fb-card">
             <div class="quota-card-head">
               <div class="quota-head-left">
-                <span class="quota-card-title" data-i18n="quotaCardTitle">📊 โควตา Firebase วันนี้</span>
+                <span class="quota-card-title" data-i18n="quotaCardTitle">📊 Cloud Firestore</span>
                 <span id="quota-period-label" class="quota-period-pill tabular"></span>
               </div>
               <button id="quota-refresh-btn" class="quota-refresh-btn" type="button" aria-label="Refresh quota" title="Refresh">↻</button>
@@ -535,30 +589,18 @@
             </div>
 
             <div class="quota-chart-wrap">
-              <svg id="quota-chart-svg" class="quota-chart-svg" viewBox="0 0 340 120" role="img" aria-label="Firebase daily operations cumulative chart"></svg>
+              <svg id="quota-chart-svg" class="quota-chart-svg" viewBox="0 0 340 120" role="img" aria-label="Cloud Firestore daily operations cumulative chart"></svg>
               <div class="quota-chart-caption" data-i18n="quotaChartCaption">Operations (cumulative • PST)</div>
             </div>
 
             <div id="quota-status-note" class="quota-status-note"></div>
           </div>
 
-          <!-- Active Devices Card (right under Billable Metrics) -->
-          <div id="active-devices-card" class="quota-card devices-card">
-            <div class="quota-card-head">
-              <div class="quota-head-left">
-                <span class="quota-card-title" data-i18n="devicesCardTitle">📱 อุปกรณ์ที่เข้าสู่ระบบ</span>
-                <span id="active-devices-badge" class="devices-count-badge tabular">1</span>
-              </div>
-              <button id="devices-refresh-btn" class="quota-refresh-btn" type="button" aria-label="Refresh devices" title="Refresh">↻</button>
-            </div>
-            <div id="active-devices-list" class="devices-list"></div>
-          </div>
-
-          <!-- Firebase Storage Card -->
+          <!-- 5. Cloud Storage Card -->
           <div id="storage-quota-card" class="quota-card quota-fb-card">
             <div class="quota-card-head">
               <div class="quota-head-left">
-                <span class="quota-card-title" data-i18n="storageCardTitle">📦 พื้นที่เก็บไฟล์ Storage</span>
+                <span class="quota-card-title" data-i18n="storageCardTitle">📦 Cloud Storage</span>
                 <span id="storage-period-label" class="quota-period-pill tabular"></span>
               </div>
               <button id="storage-refresh-btn" class="quota-refresh-btn" type="button" aria-label="Refresh storage usage" title="Refresh">↻</button>
@@ -591,40 +633,12 @@
             </div>
 
             <div class="quota-chart-wrap">
-              <svg id="storage-chart-svg" class="quota-chart-svg" viewBox="0 0 340 120" role="img" aria-label="Firebase Storage daily download cumulative chart"></svg>
+              <svg id="storage-chart-svg" class="quota-chart-svg" viewBox="0 0 340 120" role="img" aria-label="Cloud Storage daily download cumulative chart"></svg>
               <div class="quota-chart-caption" data-i18n="storageChartCaption">Download today (cumulative • PST)</div>
             </div>
 
             <div id="storage-status-note" class="quota-status-note"></div>
           </div>
-
-          <!-- Advanced Overrides Collapsible Card -->
-          <details id="advanced-overrides-card" class="advanced-overrides-card">
-            <summary class="advanced-overrides-summary">
-              <span class="advanced-overrides-head">
-                <span class="advanced-overrides-title" data-i18n="advOverridesTitle">ตั้งค่าขั้นสูงเพิ่มเติม</span>
-                <small class="advanced-overrides-sub" data-i18n="advOverridesSub">Read receipts · Green game icon</small>
-              </span>
-              <span class="advanced-overrides-caret" aria-hidden="true">▾</span>
-            </summary>
-            <div id="pref-feat-group" class="pref-group adv-overrides-body">
-              <label class="pref-row pref-row-stack">
-                <span class="pref-text-col">
-                  <span data-i18n="featReadReceipts">ส่งสถานะ "อ่านแล้ว" (Read Receipt)</span>
-                  <small class="pref-note" data-i18n="featReadReceiptsNote">เปิด (ค่าเริ่มต้น): แสดงสถานะ ✓✓ อ่านแล้วแบบประหยัด (รวบส่งผ่าน readCursor)</small>
-                </span>
-                <input id="pref-feat-read" type="checkbox" class="pref-switch" />
-              </label>
-
-              <label class="pref-row pref-row-stack">
-                <span class="pref-text-col">
-                  <span data-i18n="featGameBadge">ไอคอนสีเขียวแจ้งข้อความใหม่หน้าเกม</span>
-                  <small class="pref-note" data-i18n="featGameBadgeNote">เปิด (ค่าเริ่มต้น): เช็กข้อความล่าสุด 1 ข้อความตอนเล่นเกม ปิดได้ถ้าต้องการประหยัดสุดๆ</small>
-                </span>
-                <input id="pref-feat-badge" type="checkbox" class="pref-switch" />
-              </label>
-            </div>
-          </details>
         </div>
       </div>
 
@@ -722,6 +736,6 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=58"></script>
+  <script type="module" src="./app.js?v=59"></script>
 </body>
 </html>

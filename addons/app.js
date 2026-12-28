@@ -1,7 +1,7 @@
 // addons/app.js 
 // Realtime 2-Person Private Chat (Vanilla JS + Firebase v10 ES Modules via CDN)
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=58";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=59";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
@@ -111,9 +111,6 @@ const I18N = {
     deviceRemoveBtn: "ลบออก",
     deviceRemovedToast: "ลบอุปกรณ์ออกแล้ว",
     devicesEmpty: "ยังไม่มีรายการอุปกรณ์",
-    advOverridesTitle: "ตั้งค่าขั้นสูงเพิ่มเติม",
-    advOverridesSub: "Read receipts · Green game icon",
-    summaryQuotaBar: (pctText, modeLabel, devCount) => `โควตา: ${pctText} · ${modeLabel} · ${devCount} อุปกรณ์`,
     labelSound: "เสียงแจ้งเตือนข้อความเข้า",
     soundNote: "เปิด (ค่าเริ่มต้น): เล่นเสียงติ๊งเบาๆ เมื่อมีข้อความเข้าขณะเปิดหน้าแชต",
     labelHaptics: "การสั่นแจ้งเตือน",
@@ -134,7 +131,7 @@ const I18N = {
     btnSleepSnooze: "ปิดเตือนคืนนี้ (ถึง 06:00)",
     sleepSnoozedToast: "ปิดเช็กเผลอหลับจนถึง 06:00 น. แล้ว (คืนพรุ่งนี้เปิดอัตโนมัติ)",
     featSectionTitle: "⚡ จัดการโควตาและฟีเจอร์เรียลไทม์",
-    quotaCardTitle: "📊 โควตา Firebase วันนี้",
+    quotaCardTitle: "📊 Cloud Firestore",
     quotaReadsLabel: "Reads",
     quotaWritesLabel: "Writes",
     quotaDeletesLabel: "Deletes",
@@ -147,7 +144,14 @@ const I18N = {
     quotaStatusUnavailable: "ยังไม่ได้ตั้งค่า /quota หรือสิทธิ์ Monitoring Viewer บน Cloudflare/GCP",
     quotaEcoActivatedToast: "⚡ โควตาคงเหลือต่ำกว่า 20% — เปิดโหมดประหยัดอัตโนมัติแล้ว",
     quotaEcoRestoredToast: "✅ รอบโควตาใหม่พร้อมแล้ว — คืนค่าฟีเจอร์ปกติอัตโนมัติ",
-    storageCardTitle: "📦 พื้นที่เก็บไฟล์ Storage",
+    rtdbCardTitle: "⚡ Realtime Database",
+    rtdbDownloadLabel: "Download",
+    rtdbStoredLabel: "Stored",
+    rtdbConnLabel: "Connections",
+    rtdbChartCaption: "Download today (cumulative • PST • 360 MB/day)",
+    rtdbStatusNormal: (tm) => `ฟรี 1 GB เก็บข้อมูล • ~360 MB/วัน ดาวน์โหลด (อัปเดต ${tm})`,
+    rtdbStatusUnavailable: "อัปเดตโค้ด Cloudflare Worker เพื่อแสดงกราฟ Realtime Database",
+    storageCardTitle: "📦 Cloud Storage",
     storageStoredLabel: "Stored",
     storageDownloadLabel: "Download",
     storageOpsLabel: "Requests",
@@ -329,9 +333,6 @@ const I18N = {
     deviceRemoveBtn: "Remove",
     deviceRemovedToast: "Device removed",
     devicesEmpty: "No devices recorded yet",
-    advOverridesTitle: "Advanced overrides",
-    advOverridesSub: "Read receipts · Green game icon",
-    summaryQuotaBar: (pctText, modeLabel, devCount) => `Quota: ${pctText} · ${modeLabel} · ${devCount} ${devCount === 1 ? "device" : "devices"}`,
     labelSound: "Incoming message sound",
     soundNote: "ON (Default): Plays a gentle chime when a message arrives while chat is open",
     labelHaptics: "Haptic feedback",
@@ -352,7 +353,7 @@ const I18N = {
     btnSleepSnooze: "Disable tonight (until 06:00)",
     sleepSnoozedToast: "Sleep-guard paused until 06:00 (resets automatically tomorrow night)",
     featSectionTitle: "⚡ Quota & Realtime Features",
-    quotaCardTitle: "📊 Billable Metrics",
+    quotaCardTitle: "📊 Cloud Firestore",
     quotaReadsLabel: "Reads",
     quotaWritesLabel: "Writes",
     quotaDeletesLabel: "Deletes",
@@ -365,7 +366,14 @@ const I18N = {
     quotaStatusUnavailable: "Quota endpoint (/quota) or Monitoring Viewer role not configured yet",
     quotaEcoActivatedToast: "⚡ Quota below 20% — Auto Eco Mode activated",
     quotaEcoRestoredToast: "✅ Daily quota reset — Normal features restored",
-    storageCardTitle: "📦 Firebase Storage",
+    rtdbCardTitle: "⚡ Realtime Database",
+    rtdbDownloadLabel: "Download",
+    rtdbStoredLabel: "Stored",
+    rtdbConnLabel: "Connections",
+    rtdbChartCaption: "Download today (cumulative • PST • 360 MB/day)",
+    rtdbStatusNormal: (tm) => `No-cost 1 GB stored • ~360 MB/day download (updated ${tm})`,
+    rtdbStatusUnavailable: "Update Cloudflare Worker to view Realtime Database usage",
+    storageCardTitle: "📦 Cloud Storage",
     storageStoredLabel: "Stored",
     storageDownloadLabel: "Download",
     storageOpsLabel: "Requests",
@@ -862,17 +870,19 @@ const state = {
   sleepGuardRemainingSec: 20,
   syncMode: (() => {
     try {
-      if (localStorage.getItem("ca_migrated_v57") !== "1") {
+      if (localStorage.getItem("ca_migrated_v59") !== "1") {
         localStorage.removeItem("ca_opt_heartbeat");
         localStorage.removeItem("ca_opt_realtimePin");
         localStorage.removeItem("ca_opt_gamePresence");
-        localStorage.setItem("ca_sync_mode_v1", "balanced");
+        localStorage.setItem("ca_sync_mode_v1", "full");
         localStorage.setItem("ca_opt_typing", "1");
-        localStorage.setItem("ca_migrated_v57", "1");
+        localStorage.setItem("ca_opt_readReceipts", "1");
+        localStorage.setItem("ca_opt_gameBadge", "1");
+        localStorage.setItem("ca_migrated_v59", "1");
       }
     } catch {}
-    const saved = safeLocalGet("ca_sync_mode_v1", (CHAT_SETTINGS && CHAT_SETTINGS.defaultSyncMode) || "balanced");
-    return (saved === "eco" || saved === "balanced" || saved === "full") ? saved : "balanced";
+    const saved = safeLocalGet("ca_sync_mode_v1", (CHAT_SETTINGS && CHAT_SETTINGS.defaultSyncMode) || "full");
+    return (saved === "eco" || saved === "balanced" || saved === "full") ? saved : "full";
   })(),
   profileTab: "general",
   features: (() => {
@@ -887,9 +897,9 @@ const state = {
     return {
       typing: readFlag("typing"),
       heartbeat: false,
-      readReceipts: readFlag("readReceipts"),
+      readReceipts: true,
       realtimePin: false,
-      gameBadge: readFlag("gameBadge"),
+      gameBadge: true,
       gamePresence: false
     };
   })(),
@@ -1100,6 +1110,16 @@ const els = {
   quotaDeletesTotal: $("quota-deletes-total"),
   quotaChartSvg: $("quota-chart-svg"),
   quotaStatusNote: $("quota-status-note"),
+  rtdbCard: $("rtdb-quota-card"),
+  rtdbPeriodLabel: $("rtdb-period-label"),
+  rtdbRefreshBtn: $("rtdb-refresh-btn"),
+  rtdbEgressTotal: $("rtdb-egress-total"),
+  rtdbEgressPct: $("rtdb-egress-pct"),
+  rtdbStoredTotal: $("rtdb-stored-total"),
+  rtdbStoredPct: $("rtdb-stored-pct"),
+  rtdbConnTotal: $("rtdb-conn-total"),
+  rtdbChartSvg: $("rtdb-chart-svg"),
+  rtdbStatusNote: $("rtdb-status-note"),
   storageCard: $("storage-quota-card"),
   storagePeriodLabel: $("storage-period-label"),
   storageRefreshBtn: $("storage-refresh-btn"),
@@ -1114,8 +1134,6 @@ const els = {
   profileTabBtnUsage: $("profile-tab-btn-usage"),
   profilePanelGeneral: $("profile-panel-general"),
   profilePanelUsage: $("profile-panel-usage"),
-  profileQuotaSummaryBtn: $("profile-quota-summary-btn"),
-  profileQuotaSummaryText: $("profile-quota-summary-text"),
   syncModeAutoPill: $("sync-mode-auto-pill"),
   syncModeEcoBtn: $("sync-mode-eco"),
   syncModeBalancedBtn: $("sync-mode-balanced"),
@@ -1124,10 +1142,6 @@ const els = {
   activeDevicesBadge: $("active-devices-badge"),
   activeDevicesList: $("active-devices-list"),
   devicesRefreshBtn: $("devices-refresh-btn"),
-  advancedOverridesCard: $("advanced-overrides-card"),
-  featGroup: $("pref-feat-group"),
-  prefFeatRead: $("pref-feat-read"),
-  prefFeatBadge: $("pref-feat-badge"),
   saveProfileBtn: $("save-profile-btn"),
   chatLogoutBtn: $("chat-logout-btn"),
 
@@ -1322,7 +1336,7 @@ function getEffectiveSyncMode() {
   if (state.autoEcoActive) return "eco";
   return (state.syncMode === "eco" || state.syncMode === "balanced" || state.syncMode === "full")
     ? state.syncMode
-    : "balanced";
+    : "full";
 }
 
 function isIdleAutoPauseEnabled() {
@@ -1331,11 +1345,10 @@ function isIdleAutoPauseEnabled() {
 
 function isFeatureActive(key) {
   if (key === "heartbeat" || key === "realtimePin" || key === "gamePresence") return false;
-  const mode = getEffectiveSyncMode();
   if (state.autoEcoActive) return false;
-  if (mode === "eco") {
-    if (key === "typing" || key === "gameBadge") return false;
-  }
+  if (key === "readReceipts" || key === "gameBadge") return true;
+  const mode = getEffectiveSyncMode();
+  if (mode === "eco" && key === "typing") return false;
   return Boolean(state.features && state.features[key]);
 }
 
@@ -1369,23 +1382,6 @@ function loadCachedQuotaState() {
   } catch {}
 }
 
-function renderProfileQuotaSummaryBar() {
-  if (!els.profileQuotaSummaryText) return;
-  const q = state.quotaInfo;
-  const todayKey = getPacificDayKey();
-  let pctText = "—";
-  if (q && q.dayKey === todayKey && q.reads && q.writes) {
-    const minRem = Math.max(0, Math.min(100, Math.min(Number(q.reads.remainingPct) || 0, Number(q.writes.remainingPct) || 0)));
-    pctText = state.lang === "th" ? `เหลือ ${Math.round(minRem)}%` : `${Math.round(minRem)}% left`;
-  }
-  const effMode = getEffectiveSyncMode();
-  const modeLabel = effMode === "eco"
-    ? t("syncModeEco")
-    : (effMode === "full" ? t("syncModeFull") : t("syncModeBalanced"));
-  const devCount = Math.max(1, Array.isArray(state.activeDevices) && state.activeDevices.length > 0 ? state.activeDevices.length : 1);
-  els.profileQuotaSummaryText.textContent = t("summaryQuotaBar", pctText, modeLabel, devCount);
-}
-
 function syncSyncModeUI() {
   const effMode = getEffectiveSyncMode();
   const lockedByEco = Boolean(state.autoEcoActive);
@@ -1409,31 +1405,25 @@ function syncSyncModeUI() {
       ? t("syncModeDescEco")
       : (effMode === "full" ? t("syncModeDescFull") : t("syncModeDescBalanced"));
   }
-  if (els.prefFeatRead) els.prefFeatRead.checked = Boolean(state.features.readReceipts);
-  if (els.prefFeatBadge) els.prefFeatBadge.checked = Boolean(state.features.gameBadge) && effMode !== "eco";
-  renderProfileQuotaSummaryBar();
 }
 
 function applySyncMode(mode) {
   if (mode !== "eco" && mode !== "balanced" && mode !== "full") return;
   state.syncMode = mode;
   safeLocalSet("ca_sync_mode_v1", mode);
+  state.features.readReceipts = true;
+  state.features.gameBadge = true;
+  safeLocalSet("ca_opt_readReceipts", "1");
+  safeLocalSet("ca_opt_gameBadge", "1");
   if (mode === "eco") {
     state.features.typing = false;
-    state.features.gameBadge = false;
     safeLocalSet("ca_opt_typing", "0");
-    safeLocalSet("ca_opt_gameBadge", "0");
     clearTypingActivity();
   } else {
     state.features.typing = true;
-    state.features.readReceipts = true;
-    state.features.gameBadge = true;
     safeLocalSet("ca_opt_typing", "1");
-    safeLocalSet("ca_opt_readReceipts", "1");
-    safeLocalSet("ca_opt_gameBadge", "1");
   }
   syncSyncModeUI();
-  syncFeatureTogglesDisabledUI();
   if (mode === "full" && state.listenersPausedReason === "idle") {
     resumeFirestoreListenersIfPaused();
   }
@@ -1444,13 +1434,6 @@ function applySyncMode(mode) {
 }
 
 function syncFeatureTogglesDisabledUI() {
-  const lockedByEco = Boolean(state.autoEcoActive);
-  const isEcoMode = getEffectiveSyncMode() === "eco";
-  if (els.featGroup) {
-    els.featGroup.classList.toggle("eco-paused", lockedByEco);
-  }
-  if (els.prefFeatRead) els.prefFeatRead.disabled = lockedByEco;
-  if (els.prefFeatBadge) els.prefFeatBadge.disabled = lockedByEco || isEcoMode;
   syncSyncModeUI();
 }
 
@@ -1700,6 +1683,8 @@ function renderQuotaCard(statusOverride = "", errorDetail = "") {
         els.quotaStatusNote.textContent = t("quotaStatusUnavailable");
       }
     }
+    renderRtdbCard(statusOverride);
+    renderStorageCard(statusOverride);
     return;
   }
 
@@ -1721,7 +1706,7 @@ function renderQuotaCard(statusOverride = "", errorDetail = "") {
       ? t("quotaStatusEco", tm)
       : t("quotaStatusNormal", tm);
   }
-  renderProfileQuotaSummaryBar();
+  renderRtdbCard(statusOverride);
   renderStorageCard(statusOverride);
 }
 
@@ -1873,6 +1858,154 @@ function renderStorageCard(statusOverride = "") {
   }
 }
 
+function renderRtdbChartSvg(rt) {
+  const svg = els.rtdbChartSvg;
+  if (!svg) return;
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+  const svgEl = (tag, attrs = {}, textContent = null) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      node.setAttribute(k, String(v));
+    }
+    if (textContent !== null) node.textContent = String(textContent);
+    return node;
+  };
+
+  const left = 38;
+  const right = 330;
+  const top = 12;
+  const bottom = 96;
+  const plotW = right - left;
+  const plotH = bottom - top;
+
+  const DAILY_LIMIT_BYTES = 360 * 1024 * 1024;
+  const egressLimit = Number(rt?.egress?.limit) || DAILY_LIMIT_BYTES;
+  const egressUsed = Number(rt?.egress?.used) || 0;
+  const seriesObj = rt?.series || {};
+  const egressArr = Array.isArray(seriesObj.egressBytes) && seriesObj.egressBytes.length > 0
+    ? seriesObj.egressBytes.map((n) => Math.max(0, Number(n) || 0))
+    : [egressUsed];
+
+  const peakVal = Math.max(egressUsed, ...egressArr);
+  const yMax = Math.max(
+    egressLimit,
+    peakVal > egressLimit ? Math.ceil((peakVal * 1.1) / (64 * 1024 * 1024)) * (64 * 1024 * 1024) : egressLimit
+  );
+
+  const xOfHour = (h) => left + (Math.max(0, Math.min(23, h)) / 23) * plotW;
+  const yOfVal = (v) => bottom - (Math.max(0, Math.min(yMax, Number(v) || 0)) / yMax) * plotH;
+
+  svg.appendChild(svgEl("line", {
+    x1: left, y1: bottom, x2: right, y2: bottom, stroke: "rgba(148,163,184,0.28)", "stroke-width": 1
+  }));
+
+  const topLabel = yMax === DAILY_LIMIT_BYTES ? "360 MB" : formatBytes(yMax);
+  svg.appendChild(svgEl("text", {
+    x: left - 5, y: top + 3, fill: "#8b949e", "font-size": 8.2, "text-anchor": "end", "font-family": "inherit"
+  }, topLabel));
+  svg.appendChild(svgEl("text", {
+    x: left - 5, y: bottom + 3, fill: "#8b949e", "font-size": 8.2, "text-anchor": "end", "font-family": "inherit"
+  }, "0"));
+
+  const refY = yOfVal(egressLimit);
+  svg.appendChild(svgEl("line", {
+    x1: left, y1: refY.toFixed(1), x2: right, y2: refY.toFixed(1),
+    stroke: "#38bdf8", "stroke-width": 1, "stroke-dasharray": "3 2.5", opacity: 0.85
+  }));
+  const bw = 34;
+  const bh = 12;
+  const bx = right - bw;
+  const by = Math.max(2, Math.min(bottom - bh - 2, refY + 4));
+  svg.appendChild(svgEl("rect", {
+    x: bx, y: by.toFixed(1), width: bw, height: bh, rx: 3, fill: "#0284c7"
+  }));
+  svg.appendChild(svgEl("text", {
+    x: bx + bw / 2, y: (by + 8.5).toFixed(1), fill: "#ffffff",
+    "font-size": 7.2, "font-weight": 700, "text-anchor": "middle", "font-family": "inherit"
+  }, "No-cost"));
+
+  if (rt && rt.egress) {
+    const pts = egressArr.map((v, i) => `${xOfHour(i).toFixed(1)},${yOfVal(v).toFixed(1)}`);
+    if (pts.length === 1) {
+      pts.push(`${xOfHour(0.4).toFixed(1)},${yOfVal(egressArr[0]).toFixed(1)}`);
+    }
+    svg.appendChild(svgEl("polyline", {
+      points: pts.join(" "),
+      fill: "none",
+      stroke: "#38bdf8",
+      "stroke-width": 2,
+      "stroke-linejoin": "round",
+      "stroke-linecap": "round"
+    }));
+    const lastIdx = egressArr.length - 1;
+    const lx = xOfHour(lastIdx);
+    const ly = yOfVal(egressArr[lastIdx]);
+    svg.appendChild(svgEl("circle", { cx: lx.toFixed(1), cy: ly.toFixed(1), r: 2.8, fill: "#38bdf8" }));
+  }
+
+  const ticks = [
+    { h: 1, label: "1 AM" },
+    { h: 5, label: "5 AM" },
+    { h: 9, label: "9 AM" },
+    { h: 13, label: "1 PM" },
+    { h: 17, label: "5 PM" },
+    { h: 21, label: "9 PM" }
+  ];
+  for (const tk of ticks) {
+    const tx = xOfHour(tk.h);
+    svg.appendChild(svgEl("line", {
+      x1: tx.toFixed(1), y1: bottom, x2: tx.toFixed(1), y2: bottom + 3, stroke: "#4b5563", "stroke-width": 1
+    }));
+    svg.appendChild(svgEl("text", {
+      x: tx.toFixed(1), y: bottom + 13, fill: "#8b949e", "font-size": 8.2, "text-anchor": "middle", "font-family": "inherit"
+    }, tk.label));
+  }
+}
+
+function renderRtdbCard(statusOverride = "") {
+  if (!els.rtdbCard) return;
+  const q = state.quotaInfo;
+  const todayKey = getPacificDayKey();
+  const rt = q && q.dayKey === todayKey ? q.rtdb : null;
+
+  if (els.rtdbPeriodLabel) {
+    els.rtdbPeriodLabel.textContent = formatQuotaDayLabel(rt ? q.dayKey : todayKey);
+  }
+
+  if (!rt || !rt.egress || !rt.stored) {
+    if (els.rtdbEgressTotal) els.rtdbEgressTotal.textContent = "—";
+    if (els.rtdbEgressPct) els.rtdbEgressPct.textContent = "";
+    if (els.rtdbStoredTotal) els.rtdbStoredTotal.textContent = "—";
+    if (els.rtdbStoredPct) els.rtdbStoredPct.textContent = "";
+    if (els.rtdbConnTotal) els.rtdbConnTotal.textContent = "—";
+    renderRtdbChartSvg(null);
+    if (els.rtdbStatusNote) {
+      els.rtdbStatusNote.textContent = statusOverride === "loading"
+        ? t("quotaLoading")
+        : t("rtdbStatusUnavailable");
+    }
+    return;
+  }
+
+  const eRem = Math.max(0, Math.min(100, Number(rt.egress.remainingPct) || 0));
+  const sRem = Math.max(0, Math.min(100, Number(rt.stored.remainingPct) || 0));
+  if (els.rtdbEgressTotal) els.rtdbEgressTotal.textContent = formatBytes(Number(rt.egress.used) || 0);
+  if (els.rtdbEgressPct) els.rtdbEgressPct.textContent = t("quotaLeftShort", eRem.toFixed(1));
+  if (els.rtdbStoredTotal) els.rtdbStoredTotal.textContent = formatBytes(Number(rt.stored.used) || 0);
+  if (els.rtdbStoredPct) els.rtdbStoredPct.textContent = t("quotaLeftShort", sRem.toFixed(1));
+  if (els.rtdbConnTotal) {
+    const connVal = Number(rt.connections?.used);
+    els.rtdbConnTotal.textContent = Number.isFinite(connVal) ? formatQuotaCount(connVal) : "0";
+  }
+
+  renderRtdbChartSvg(rt);
+  const tm = q.updatedAt ? formatTimeHM(new Date(q.updatedAt)) : "--:--";
+  if (els.rtdbStatusNote) {
+    els.rtdbStatusNote.textContent = t("rtdbStatusNormal", tm);
+  }
+}
+
 function applyAutoEcoState(nextEcoActive, announce = false) {
   const next = Boolean(nextEcoActive);
   const prev = Boolean(state.autoEcoActive);
@@ -1935,10 +2068,10 @@ async function refreshFirebaseQuota(force = false) {
 
   state.quotaFetchInFlight = true;
   if (els.quotaRefreshBtn) els.quotaRefreshBtn.disabled = true;
+  if (els.rtdbRefreshBtn) els.rtdbRefreshBtn.disabled = true;
   if (els.storageRefreshBtn) els.storageRefreshBtn.disabled = true;
   if (!state.quotaInfo || state.quotaInfo.dayKey !== todayKey) {
     renderQuotaCard("loading");
-    renderStorageCard("loading");
   }
 
   try {
@@ -1956,7 +2089,6 @@ async function refreshFirebaseQuota(force = false) {
         ? `HTTP ${res ? res.status : 0}: ${String(data.error).slice(0, 140)}`
         : (res ? `HTTP ${res.status}` : "Network error");
       renderQuotaCard("unavailable", detail);
-      renderStorageCard("unavailable");
       return null;
     }
 
@@ -1971,6 +2103,7 @@ async function refreshFirebaseQuota(force = false) {
       reads: data.reads,
       writes: data.writes,
       deletes: data.deletes || { used: 0, limit: 20000, usedPct: 0, remainingPct: 100 },
+      rtdb: data.rtdb || null,
       storage: data.storage || null,
       series: data.series || null,
       minRemainingPct: minRem,
@@ -1985,11 +2118,11 @@ async function refreshFirebaseQuota(force = false) {
     return snapshot;
   } catch (err) {
     renderQuotaCard("unavailable", err && err.message ? String(err.message).slice(0, 120) : "Fetch failed");
-    renderStorageCard("unavailable");
     return null;
   } finally {
     state.quotaFetchInFlight = false;
     if (els.quotaRefreshBtn) els.quotaRefreshBtn.disabled = false;
+    if (els.rtdbRefreshBtn) els.rtdbRefreshBtn.disabled = false;
     if (els.storageRefreshBtn) els.storageRefreshBtn.disabled = false;
   }
 }
@@ -2072,7 +2205,6 @@ function toggleCamoMode() {
 }
 
 function updateSilentAlertUI() {
-  const partnerSilent = Boolean(state.partnerProfile && state.partnerProfile.silentAlert);
   const mySilent = Boolean(state.mySilentAlert);
   if (els.silentAlertBtn) {
     els.silentAlertBtn.classList.toggle("active-silent", mySilent);
@@ -2080,19 +2212,13 @@ function updateSilentAlertUI() {
   }
   if (!els.silentAlertBanner || !els.silentAlertText) return;
 
-  if (partnerSilent) {
+  els.silentAlertBanner.classList.remove("partner-alert");
+  if (mySilent) {
     els.silentAlertBanner.classList.remove("hidden");
-    els.silentAlertBanner.classList.add("partner-alert");
-    els.silentAlertText.textContent = t("silentPartnerBanner");
-    if (els.silentAlertOffBtn) els.silentAlertOffBtn.classList.toggle("hidden", !mySilent);
-  } else if (mySilent) {
-    els.silentAlertBanner.classList.remove("hidden");
-    els.silentAlertBanner.classList.remove("partner-alert");
     els.silentAlertText.textContent = t("silentMyBanner");
     if (els.silentAlertOffBtn) els.silentAlertOffBtn.classList.remove("hidden");
   } else {
     els.silentAlertBanner.classList.add("hidden");
-    els.silentAlertBanner.classList.remove("partner-alert");
     if (els.silentAlertOffBtn) els.silentAlertOffBtn.classList.add("hidden");
   }
 }
@@ -2102,25 +2228,14 @@ async function setMySilentAlert(enabled, escapeAfter = false) {
   state.mySilentAlert = nextVal;
   safeLocalSet("ca_mute_alerts", nextVal ? "1" : "0");
   updateSilentAlertUI();
-  syncSwPrefs();
+  await syncSwPrefs();
   if (nextVal) {
     clearPendingNotificationsAndBadge();
   }
 
-  const writePromise = updateMyMemberFields({
-    silentAlert: nextVal,
-    silentAlertAt: serverTimestamp()
-  });
-
   if (nextVal && escapeAfter) {
-    // Wait briefly so Firestore write flushes before closing iframe back to game
-    await Promise.race([
-      writePromise,
-      new Promise((resolve) => setTimeout(resolve, 420))
-    ]);
     triggerQuickEscape();
   } else {
-    await writePromise;
     showToast(t(nextVal ? "silentEnabledToast" : "silentDisabledToast"));
   }
 }
@@ -2382,7 +2497,12 @@ function resetMyProfileState() {
 }
 
 function lockSessionToDecoy() {
+  const prevUser = (auth && auth.currentUser) || state.user;
+  const prevRoomId = state.roomId;
   setPresenceOffline();
+  if (prevUser) {
+    detachThisDevicePushFromCurrentUser(prevUser, prevRoomId).catch(() => {});
+  }
   cleanupRoomListeners();
   closeAllModals();
   clearSessionAccess();
@@ -2573,8 +2693,7 @@ async function signInViaWorkerCode(secretCode) {
       await Promise.race([
         Promise.allSettled([
           setPresenceOffline().catch(() => {}),
-          detachThisDevicePushFromCurrentUser(auth.currentUser, state.roomId).catch(() => {}),
-          removeCurrentDeviceFromUserDoc(auth.currentUser).catch(() => {})
+          detachThisDevicePushFromCurrentUser(auth.currentUser, state.roomId).catch(() => {})
         ]),
         new Promise((resolve) => setTimeout(resolve, 1500))
       ]);
@@ -3456,12 +3575,6 @@ function subscribeMembersStream(roomId) {
       if (docSnap.id === state.user.uid) {
         const myData = docSnap.data();
         foundMe = myData || null;
-        if (myData && typeof myData.silentAlert === "boolean") {
-          const prevSilent = state.mySilentAlert;
-          state.mySilentAlert = myData.silentAlert;
-          safeLocalSet("ca_mute_alerts", state.mySilentAlert ? "1" : "0");
-          if (prevSilent !== state.mySilentAlert) syncSwPrefs();
-        }
       } else {
         foundPartner = { uid: docSnap.id, ...docSnap.data() };
       }
@@ -5844,9 +5957,7 @@ async function syncPushToggleState() {
     const sub = reg ? await reg.pushManager.getSubscription() : null;
     els.prefPushToggle.checked = Boolean(sub);
     if (sub) {
-      const subJson = sub.toJSON ? sub.toJSON() : JSON.parse(JSON.stringify(sub));
-      const count = countActiveMyPushDevices(subJson?.endpoint || "");
-      setPushStatusHint(t("pushActiveDevices", count), "ok");
+      setPushStatusHint("");
     } else if (safeLocalGet(PUSH_WANTED_KEY, "0") === "1") {
       setPushStatusHint(t("pushExpiredHint"), "warn");
     } else {
@@ -5908,8 +6019,7 @@ async function handlePushToggleChange() {
       const subJson = sub.toJSON ? sub.toJSON() : JSON.parse(JSON.stringify(sub));
       await saveMyPushSubscriptionToFirestore(subJson);
       safeLocalSet(PUSH_WANTED_KEY, "1");
-      const count = countActiveMyPushDevices(subJson?.endpoint || "");
-      setPushStatusHint(t("pushActiveDevices", count), "ok");
+      setPushStatusHint("");
       showToast(t("pushEnabled"));
     } else {
       const reg = await navigator.serviceWorker?.getRegistration?.("../");
@@ -6083,9 +6193,6 @@ async function maybeSendPartnerPush() {
   if (!PUSH_CONFIG?.workerUrl || !auth?.currentUser) return;
   const p = state.partnerProfile;
   if (!p) return;
-
-  // Respect partner's Silent Alert / DND mode: never send push while muted
-  if (p.silentAlert) return;
 
   const myEndpoint = await getMyCurrentBrowserPushEndpoint();
   const subs = collectPartnerPushSubscriptions(p).filter(
@@ -6320,7 +6427,6 @@ function renderActiveDevices() {
   if (els.activeDevicesBadge) {
     els.activeDevicesBadge.textContent = String(items.length);
   }
-  renderProfileQuotaSummaryBar();
   if (!listEl) return;
   listEl.replaceChildren();
 
@@ -6488,9 +6594,6 @@ function openProfileModal() {
   if (els.prefAppBadgeToggle) els.prefAppBadgeToggle.checked = Boolean(state.appBadgeEnabled);
   if (els.prefAutoHideToggle) els.prefAutoHideToggle.checked = Boolean(state.autoHideOnExit);
   if (els.prefSleepGuardToggle) els.prefSleepGuardToggle.checked = Boolean(state.sleepGuardEnabled);
-  if (els.prefFeatRead) els.prefFeatRead.checked = Boolean(state.features.readReceipts);
-  if (els.prefFeatBadge) els.prefFeatBadge.checked = Boolean(state.features.gameBadge) && getEffectiveSyncMode() !== "eco";
-  if (els.advancedOverridesCard) els.advancedOverridesCard.open = false;
   syncPushToggleState();
   syncFeatureTogglesDisabledUI();
   renderQuotaCard();
@@ -6973,21 +7076,6 @@ function initEvents() {
   startIdleAutoPauseLoop();
   initSingleActiveTabChannel();
 
-  const bindFeatureToggle = (el, key, onChange) => {
-    if (!el) return;
-    el.addEventListener("change", () => {
-      const val = Boolean(el.checked);
-      state.features[key] = val;
-      safeLocalSet(`ca_opt_${key}`, val ? "1" : "0");
-      if (onChange) onChange(val);
-    });
-  };
-  bindFeatureToggle(els.prefFeatRead, "readReceipts", (val) => {
-    if (state.roomId && !state.listenersPausedReason) subscribeRoomMetadata(state.roomId);
-    if (val) markVisiblePartnerMessagesRead();
-  });
-  bindFeatureToggle(els.prefFeatBadge, "gameBadge");
-
   // Sync Mode 3-pill selector
   [
     [els.syncModeEcoBtn, "eco"],
@@ -6998,15 +7086,12 @@ function initEvents() {
     btn.addEventListener("click", () => applySyncMode(mode));
   });
 
-  // Profile modal 2-tab bar & summary bar
+  // Profile modal 2-tab bar
   if (els.profileTabBtnGeneral) {
     els.profileTabBtnGeneral.addEventListener("click", () => switchProfileTab("general"));
   }
   if (els.profileTabBtnUsage) {
     els.profileTabBtnUsage.addEventListener("click", () => switchProfileTab("usage"));
-  }
-  if (els.profileQuotaSummaryBtn) {
-    els.profileQuotaSummaryBtn.addEventListener("click", () => switchProfileTab("usage"));
   }
   if (els.devicesRefreshBtn) {
     els.devicesRefreshBtn.addEventListener("click", () => loadActiveDevices(true));
@@ -7139,6 +7224,11 @@ function initEvents() {
   els.closeProfileBtn.addEventListener("click", () => els.profileModal.classList.add("hidden"));
   if (els.quotaRefreshBtn) {
     els.quotaRefreshBtn.addEventListener("click", () => {
+      refreshFirebaseQuota(true);
+    });
+  }
+  if (els.rtdbRefreshBtn) {
+    els.rtdbRefreshBtn.addEventListener("click", () => {
       refreshFirebaseQuota(true);
     });
   }

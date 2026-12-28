@@ -1,7 +1,7 @@
 // addons/notify-badge.js
 // ตัวฟังข้อความใหม่หน้าเกมผ่าน Firebase RTDB (/rt/{roomId}) — กินโควตา Firestore 0 Read / 0 Write ตลอดกาล
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, isFirebaseConfigured } from "./config.js?v=58";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, isFirebaseConfigured } from "./config.js?v=59";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
@@ -49,13 +49,13 @@ function getSyncMode() {
     const m = localStorage.getItem("ca_sync_mode_v1");
     if (m === "eco" || m === "balanced" || m === "full") return m;
   } catch {}
-  return "balanced";
+  return "full";
 }
 
 function getFeatureFlag(key, fallback) {
   if (key === "gamePresence") return false;
-  if (key === "gameBadge" && (isAutoEcoActive() || getSyncMode() === "eco")) {
-    return false;
+  if (key === "gameBadge") {
+    return !isAutoEcoActive();
   }
   try {
     const v = localStorage.getItem(`ca_opt_${key}`);

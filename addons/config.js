@@ -41,7 +41,7 @@ export const CHAT_SETTINGS = {
     ".mp4", ".mov", ".m4v", ".webm"
   ],
   reactions: ["👍", "❤️", "😂", "😮", "😢", "🔥"],
-  defaultSyncMode: "balanced",
+  defaultSyncMode: "full",
   defaultFeatures: {
     typing: true,
     heartbeat: false,
