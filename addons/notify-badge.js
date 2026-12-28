@@ -1,19 +1,14 @@
 // addons/notify-badge.js
-// ตัวฟังข้อความใหม่แบบประหยัดโควตาสูงสุด: ฟังเฉพาะเอกสารห้อง 1 เอกสาร (rooms/{roomId}) + Persistent Local Cache
+// ตัวฟังข้อความใหม่หน้าเกมผ่าน Firebase RTDB (/rt/{roomId}) — กินโควตา Firestore 0 Read / 0 Write ตลอดกาล
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, isFirebaseConfigured } from "./config.js?v=57";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, isFirebaseConfigured } from "./config.js?v=58";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
-  getFirestore,
-  initializeFirestore,
-  persistentLocalCache,
-  persistentMultipleTabManager,
-  memoryLocalCache,
-  doc,
-  getDoc,
-  onSnapshot
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+  getDatabase,
+  ref as rtdbRef,
+  onValue as rtdbOnValue
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const GREEN_PERSON_SVG =
   '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="display:block;filter:drop-shadow(0 0 4px rgba(34,197,94,0.55));">' +
@@ -157,33 +152,20 @@ async function resolveRoomCodeForBadge(user) {
       return String(tokenRes.claims.roomCode).trim().toUpperCase();
     }
   } catch {}
-  return null;
-}
-
-function initFirestoreWithFallback(app) {
-  try {
-    return initializeFirestore(app, {
-      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-      experimentalForceLongPolling: true
-    });
-  } catch {
-    try {
-      return initializeFirestore(app, {
-        localCache: memoryLocalCache(),
-        experimentalForceLongPolling: true
-      });
-    } catch {
-      return getFirestore(app);
-    }
-  }
+  return String((CHAT_SETTINGS && CHAT_SETTINGS.defaultRoomCode) || "CORAL-FFAA01").trim().toUpperCase();
 }
 
 function initUnreadWatcher() {
-  if (!isFirebaseConfigured()) return;
+  if (!isFirebaseConfigured() || !FIREBASE_CONFIG.databaseURL) return;
 
   const app = getApps().length > 0 ? getApps()[0] : initializeApp(FIREBASE_CONFIG);
   const auth = getAuth(app);
-  const db = initFirestoreWithFallback(app);
+  let rtdb = null;
+  try {
+    rtdb = getDatabase(app);
+  } catch {
+    return;
+  }
 
   let activeUser = null;
   let unsubRoom = null;
@@ -199,7 +181,6 @@ function initUnreadWatcher() {
       tabChannel.addEventListener("message", (ev) => {
         const msg = ev && ev.data;
         if (!msg || msg.type !== "CLAIM_ACTIVE" || msg.tabId === badgeTabId) return;
-        // If another tab (or embedded chat) claimed active focus, pause background game watcher
         if (msg.scope === "game" || msg.scope === "chat") {
           pausedByOtherTab = true;
           stopRoomWatcher();
@@ -219,30 +200,32 @@ function initUnreadWatcher() {
 
   function stopRoomWatcher() {
     if (unsubRoom) {
-      unsubRoom();
+      try { unsubRoom(); } catch {}
       unsubRoom = null;
     }
   }
 
   function startRoomWatcher() {
     stopRoomWatcher();
-    if (pausedByOtherTab) return;
+    if (pausedByOtherTab || !rtdb) return;
     if (!getFeatureFlag("gameBadge", true)) {
       setProfileIconUnread(false);
       return;
     }
     if (!activeUser || !currentRoomId || isChatOverlayOpen()) return;
 
-    // ฟังเฉพาะเอกสารห้อง 1 เอกสาร (ประหยัด Read กว่าฟังคอลเล็กชันข้อความมาก)
-    unsubRoom = onSnapshot(doc(db, "rooms", currentRoomId), (roomSnap) => {
-      if (!roomSnap.exists() || !activeUser) {
+    // ฟังจาก Firebase RTDB (/rt/{roomId}) — 0 Firestore Read / 0 Firestore Write
+    unsubRoom = rtdbOnValue(rtdbRef(rtdb, `rt/${currentRoomId}`), (snap) => {
+      const val = snap && typeof snap.val === "function" ? snap.val() : null;
+      if (!val || typeof val !== "object" || !activeUser) {
         setProfileIconUnread(false);
         return;
       }
-      const data = roomSnap.data() || {};
-      const lastSenderId = data.lastSenderId || null;
-      const lastMsgMs = toMs(data.lastMessageAt);
-      const myReadMs = toMs(data.readCursor && data.readCursor[activeUser.uid]);
+      const meta = val.meta && typeof val.meta === "object" ? val.meta : null;
+      const myNode = val[activeUser.uid] && typeof val[activeUser.uid] === "object" ? val[activeUser.uid] : null;
+      const lastSenderId = (meta && meta.lastSenderId) || null;
+      const lastMsgMs = toMs(meta && meta.lastMessageAt);
+      const myReadMs = toMs(myNode && myNode.readAt);
       const localReadMs = getLocalReadMs(currentRoomId, activeUser.uid);
       const effectiveReadMs = Math.max(myReadMs, localReadMs);
       const hasUnread = Boolean(
@@ -312,15 +295,7 @@ function initUnreadWatcher() {
     activeUser = user || null;
     if (!user) return;
 
-    let roomId = await resolveRoomCodeForBadge(user);
-    if (!roomId) {
-      try {
-        const userSnap = await getDoc(doc(db, "users", user.uid));
-        roomId = userSnap.exists() ? userSnap.data().roomId : null;
-      } catch {
-        roomId = null;
-      }
-    }
+    const roomId = await resolveRoomCodeForBadge(user);
     if (!roomId || activeUser?.uid !== user.uid) return;
 
     currentRoomId = roomId;

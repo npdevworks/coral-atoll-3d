@@ -1,7 +1,7 @@
 // addons/app.js 
 // Realtime 2-Person Private Chat (Vanilla JS + Firebase v10 ES Modules via CDN)
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=57";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=58";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
@@ -38,6 +38,7 @@ import {
 import {
   getDatabase,
   ref as rtdbRef,
+  get as rtdbGet,
   set as rtdbSet,
   update as rtdbUpdate,
   onValue as rtdbOnValue,
@@ -99,7 +100,7 @@ const I18N = {
     syncModeBalanced: "Balanced",
     syncModeFull: "Full",
     syncModeDescEco: "ประหยัดสุด: ปิดกำลังพิมพ์, ปิดไอคอนเกมสีเขียว, โหลดข้อความทีละ 10 + พักท่ออัตโนมัติเมื่อว่าง 5 นาที",
-    syncModeDescBalanced: "แนะนำ: เปิด ✓✓ อ่านแล้ว (1.5 วิ), ไอคอนเกมสีเขียว, กำลังพิมพ์ผ่าน RTDB (0 โควตา Firestore) + พักท่อเมื่อว่าง 5 นาที",
+    syncModeDescBalanced: "แนะนำ: เปิด ✓✓ อ่านแล้ว, ไอคอนเกมสีเขียว และกำลังพิมพ์ผ่าน RTDB (0 โควตา Firestore) + พักท่อเมื่อว่าง 5 นาที",
     syncModeDescFull: "เต็มรูปแบบ: เปิดครบทุกอย่างและปิดการพักท่ออัตโนมัติขณะเปิดแชตค้างไว้",
     devicesCardTitle: "📱 อุปกรณ์ที่เข้าสู่ระบบ",
     deviceThisLabel: "เครื่องนี้",
@@ -317,7 +318,7 @@ const I18N = {
     syncModeBalanced: "Balanced",
     syncModeFull: "Full",
     syncModeDescEco: "Max savings: pauses Typing & green game icon, loads 10 msgs/page + 5m idle auto-pause",
-    syncModeDescBalanced: "Recommended: Read receipts (1.5s), green game icon, RTDB Typing (0 Firestore quota) + 5m idle auto-pause",
+    syncModeDescBalanced: "Recommended: Read receipts, green game icon & Typing via RTDB (0 Firestore quota) + 5m idle auto-pause",
     syncModeDescFull: "Full realtime: everything enabled with idle auto-pause turned off",
     devicesCardTitle: "📱 Active Devices",
     deviceThisLabel: "This device",
@@ -2857,16 +2858,55 @@ function subscribeRtdbRoom(roomId) {
   state.unsubRtdb = rtdbOnValue(roomRtdbRef, (snap) => {
     const val = snap && typeof snap.val === "function" ? snap.val() : null;
     let foundPartnerRt = null;
+    let partnerReadMs = 0;
+    let myReadMs = 0;
+
     if (val && typeof val === "object") {
+      // 1) Room meta (/rt/{roomId}/meta) for stream watchdog
+      const meta = val.meta && typeof val.meta === "object" ? val.meta : null;
+      if (meta) {
+        const metaLastMsgMs = toTimestampMs(meta.lastMessageAt);
+        if (metaLastMsgMs > state.lastRoomMetaMessageMs) {
+          state.lastRoomMetaMessageMs = metaLastMsgMs;
+        }
+        if (
+          state.initialScrollDone &&
+          state.lastRoomMetaMessageMs > state.lastLiveNewestServerMs + 1500
+        ) {
+          scheduleMessageStreamWatchdog();
+        }
+      }
+
+      // 2) Per-member nodes (/rt/{roomId}/{uid}) — skip 'meta'
       for (const [k, entry] of Object.entries(val)) {
-        if (k !== uid && entry && typeof entry === "object") {
+        if (k === "meta" || !entry || typeof entry !== "object") continue;
+        if (k === uid) {
+          const rMs = toTimestampMs(entry.readAt);
+          if (rMs > myReadMs) myReadMs = rMs;
+        } else {
           foundPartnerRt = { uid: k, ...entry };
-          break;
+          const pMs = toTimestampMs(entry.readAt);
+          if (pMs > partnerReadMs) partnerReadMs = pMs;
         }
       }
     }
+
     state.partnerRtdb = foundPartnerRt;
     updatePartnerHeader();
+
+    let readChanged = false;
+    if (myReadMs > state.myReadCursorMs) {
+      state.myReadCursorMs = myReadMs;
+      readChanged = true;
+    }
+    if (partnerReadMs > state.partnerReadCursorMs) {
+      state.partnerReadCursorMs = partnerReadMs;
+      state.partnerReadCursorTs = partnerReadMs;
+      readChanged = true;
+    }
+    if (readChanged && state.liveMessages.length > 0) {
+      renderAllMessages();
+    }
   }, () => {});
 
   // Re-arm onDisconnect whenever RTDB connection (re)connects
@@ -3166,7 +3206,7 @@ function startIdleAutoPauseLoop() {
 // ==================== REALTIME SUBSCRIPTIONS & PAGINATION ====================
 const STREAM_WATCHDOG_DELAY_MS = 3500;
 const STREAM_RECOVERY_COOLDOWN_MS = 20000;
-const READ_CURSOR_DEBOUNCE_MS = 1500;
+const READ_CURSOR_DEBOUNCE_MS = 300;
 const READ_CURSOR_RETRY_DELAY_MS = 2000;
 
 function clearReadCursorTimers() {
@@ -3307,18 +3347,25 @@ async function checkRoomFreshnessOnResume(force = false) {
   if (!state.unsubMembers) {
     subscribeMembersStream(targetRoomId);
   }
-  try {
-    const roomSnap = await withTimeout(getDoc(doc(db, "rooms", targetRoomId)), 5000);
-    if (state.roomId !== targetRoomId) return;
-    const data = roomSnap && roomSnap.exists() ? roomSnap.data() : null;
-    if (data) {
-      applyRoomMetadataSnapshot(data, isFeatureActive("realtimePin"));
-      const metaMs = toTimestampMs(data.lastMessageAt);
+  if (!state.unsubRtdb) {
+    subscribeRtdbRoom(targetRoomId);
+  }
+  // Check lastMessageAt from RTDB /rt/{roomId}/meta (0 Firestore Reads!)
+  if (rtdb) {
+    try {
+      const metaSnap = await withTimeout(rtdbGet(rtdbRef(rtdb, `rt/${targetRoomId}/meta`)), 4000);
+      if (state.roomId !== targetRoomId) return;
+      const metaVal = metaSnap && typeof metaSnap.val === "function" ? metaSnap.val() : null;
+      const metaMs = toTimestampMs(metaVal && metaVal.lastMessageAt);
+      if (metaMs > state.lastRoomMetaMessageMs) {
+        state.lastRoomMetaMessageMs = metaMs;
+      }
       if (metaMs > state.lastLiveNewestServerMs + 1000) {
         recoverMessagesStream("resume");
       }
-    }
-  } catch {}
+      return;
+    } catch {}
+  }
 }
 
 function applyRoomMetadataSnapshot(data, includePin = true) {
@@ -3338,6 +3385,7 @@ function applyRoomMetadataSnapshot(data, includePin = true) {
     scheduleMessageStreamWatchdog();
   }
 
+  // Fallback for legacy Firestore readCursor so older messages retain ✓✓ Read status
   const rc = data && data.readCursor && typeof data.readCursor === "object" ? data.readCursor : {};
   const myUid = state.user ? state.user.uid : null;
   const prevMyMs = state.myReadCursorMs;
@@ -3355,9 +3403,12 @@ function applyRoomMetadataSnapshot(data, includePin = true) {
       }
     }
   }
-  const changed = nextPartnerMs !== state.partnerReadCursorMs || state.myReadCursorMs !== prevMyMs;
-  state.partnerReadCursorTs = nextPartnerTs;
-  state.partnerReadCursorMs = nextPartnerMs;
+  let changed = state.myReadCursorMs !== prevMyMs;
+  if (nextPartnerMs > state.partnerReadCursorMs) {
+    state.partnerReadCursorTs = nextPartnerTs;
+    state.partnerReadCursorMs = nextPartnerMs;
+    changed = true;
+  }
   if (changed && state.liveMessages.length > 0) {
     renderAllMessages();
   }
@@ -3371,13 +3422,11 @@ function subscribeRoomMetadata(roomId) {
   if (!db || !roomId) return;
   const roomRef = doc(db, "rooms", roomId);
 
-  if (isFeatureActive("realtimePin") || isFeatureActive("readReceipts")) {
-    let firstMetaSnap = true;
+  // readCursor & lastMessageAt now live on RTDB; only keep a live Firestore listener on rooms/{roomId} in Full mode
+  if (getEffectiveSyncMode() === "full") {
     state.unsubRoom = onSnapshot(roomRef, (roomSnap) => {
       const data = roomSnap.exists() ? roomSnap.data() : null;
-      const syncPin = firstMetaSnap || isFeatureActive("realtimePin");
-      firstMetaSnap = false;
-      applyRoomMetadataSnapshot(data, syncPin);
+      applyRoomMetadataSnapshot(data, true);
     }, () => {});
   } else {
     getDoc(roomRef).then((roomSnap) => {
@@ -3721,7 +3770,7 @@ function recordLocalReadTimestamp(roomId, uid, msgMs) {
 }
 
 async function flushReadCursorWrite() {
-  if (!db || !state.roomId || !state.user || !isFeatureActive("readReceipts")) return;
+  if (!rtdb || !state.roomId || !state.user || !isFeatureActive("readReceipts")) return;
   const targetRoomId = state.roomId;
   const uid = state.user.uid;
   const pendingMsgId = state.readCursorPendingMsgId;
@@ -3737,9 +3786,9 @@ async function flushReadCursorWrite() {
 
   state.lastReadMarkedMsgId = pendingMsgId;
   try {
-    await setDoc(doc(db, "rooms", targetRoomId), {
-      readCursor: { [uid]: serverTimestamp() }
-    }, { merge: true });
+    await rtdbUpdate(rtdbRef(rtdb, `rt/${targetRoomId}/${uid}`), {
+      readAt: rtdbServerTimestamp()
+    });
     if (state.roomId !== targetRoomId) return;
     if (pendingMsgMs > state.myReadCursorMs) {
       state.myReadCursorMs = pendingMsgMs;
@@ -5042,18 +5091,25 @@ function markLocalCommitted(msgId) {
 
 function commitMessageWithRoomMeta(payload) {
   touchMyPresenceIfStale();
-  const batch = writeBatch(db);
-  const msgRef = doc(collection(db, "rooms", state.roomId, "messages"));
-  const roomRef = doc(db, "rooms", state.roomId);
-  batch.set(msgRef, payload);
-  batch.set(roomRef, {
-    lastMessageAt: serverTimestamp(),
-    lastSenderId: state.user.uid,
-    updatedAt: serverTimestamp(),
-    readCursor: { [state.user.uid]: serverTimestamp() }
-  }, { merge: true });
-  return batch.commit().then((res) => {
+  const targetRoomId = state.roomId;
+  const uid = state.user.uid;
+  const msgRef = doc(collection(db, "rooms", targetRoomId, "messages"));
+
+  // Only 1 Firestore Write (message document itself); room meta & readAt go to RTDB (0 Firestore quota!)
+  return setDoc(msgRef, payload).then((res) => {
     markLocalCommitted(msgRef.id);
+    if (rtdb && targetRoomId && uid) {
+      rtdbUpdate(rtdbRef(rtdb, `rt/${targetRoomId}/meta`), {
+        lastMessageAt: rtdbServerTimestamp(),
+        lastSenderId: uid
+      }).catch(() => {});
+      rtdbUpdate(rtdbRef(rtdb, `rt/${targetRoomId}/${uid}`), {
+        readAt: rtdbServerTimestamp(),
+        lastSeen: rtdbServerTimestamp(),
+        online: true,
+        presence: "chat"
+      }).catch(() => {});
+    }
     return res;
   });
 }
