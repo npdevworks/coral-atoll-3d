@@ -1,7 +1,7 @@
 // addons/app.js 
 // Realtime 2-Person Private Chat (Vanilla JS + Firebase v10 ES Modules via CDN)
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=59";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=60";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
@@ -2210,20 +2210,16 @@ function updateSilentAlertUI() {
     els.silentAlertBtn.classList.toggle("active-silent", mySilent);
     els.silentAlertBtn.setAttribute("aria-pressed", mySilent ? "true" : "false");
   }
-  if (!els.silentAlertBanner || !els.silentAlertText) return;
-
-  els.silentAlertBanner.classList.remove("partner-alert");
-  if (mySilent) {
-    els.silentAlertBanner.classList.remove("hidden");
-    els.silentAlertText.textContent = t("silentMyBanner");
-    if (els.silentAlertOffBtn) els.silentAlertOffBtn.classList.remove("hidden");
-  } else {
+  if (els.silentAlertBanner) {
     els.silentAlertBanner.classList.add("hidden");
-    if (els.silentAlertOffBtn) els.silentAlertOffBtn.classList.add("hidden");
+    els.silentAlertBanner.classList.remove("partner-alert");
+  }
+  if (els.silentAlertOffBtn) {
+    els.silentAlertOffBtn.classList.add("hidden");
   }
 }
 
-async function setMySilentAlert(enabled, escapeAfter = false) {
+async function setMySilentAlert(enabled) {
   const nextVal = Boolean(enabled);
   state.mySilentAlert = nextVal;
   safeLocalSet("ca_mute_alerts", nextVal ? "1" : "0");
@@ -2231,13 +2227,11 @@ async function setMySilentAlert(enabled, escapeAfter = false) {
   await syncSwPrefs();
   if (nextVal) {
     clearPendingNotificationsAndBadge();
-  }
-
-  if (nextVal && escapeAfter) {
-    triggerQuickEscape();
+    detachThisDevicePushFromCurrentUser(state.user, state.roomId).catch(() => {});
   } else {
-    showToast(t(nextVal ? "silentEnabledToast" : "silentDisabledToast"));
+    syncExistingPushSubscriptionToFirestore(true).catch(() => {});
   }
+  showToast(t(nextVal ? "silentEnabledToast" : "silentDisabledToast"));
 }
 
 function markPickingMedia(active) {
@@ -5898,6 +5892,7 @@ function countActiveMyPushDevices(currentSubEndpoint = "") {
 }
 
 async function syncExistingPushSubscriptionToFirestore(force = false) {
+  if (state.mySilentAlert) return;
   if (!state.user || !state.roomId || state.pushSyncInFlight || !navigator.onLine) return;
   state.pushSyncInFlight = true;
   try {
@@ -6938,15 +6933,11 @@ function initEvents() {
   }
   if (els.silentAlertBtn) {
     els.silentAlertBtn.addEventListener("click", () => {
-      if (state.mySilentAlert) {
-        setMySilentAlert(false, false);
-      } else {
-        setMySilentAlert(true, true);
-      }
+      setMySilentAlert(!state.mySilentAlert);
     });
   }
   if (els.silentAlertOffBtn) {
-    els.silentAlertOffBtn.addEventListener("click", () => setMySilentAlert(false, false));
+    els.silentAlertOffBtn.addEventListener("click", () => setMySilentAlert(false));
   }
   if (els.decoyBackBtn) els.decoyBackBtn.addEventListener("click", triggerQuickEscape);
   if (els.decoyExitBtn) els.decoyExitBtn.addEventListener("click", triggerQuickEscape);
