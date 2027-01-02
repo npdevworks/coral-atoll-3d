@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
-  <link rel="modulepreload" href="./config.js?v=61" />
-  <link rel="modulepreload" href="./app.js?v=61" />
-  <link rel="stylesheet" href="./style.css?v=61" />
+  <link rel="modulepreload" href="./config.js?v=62" />
+  <link rel="modulepreload" href="./app.js?v=62" />
+  <link rel="stylesheet" href="./style.css?v=62" />
   <style>
     html.session-fast-open #view-auth { display: none !important; }
     html.session-fast-open #view-chat.hidden { display: flex !important; }
@@ -644,46 +644,76 @@
 
         <!-- TAB 3: Keep (Private Vault) -->
         <div id="profile-panel-keep" class="profile-tab-panel hidden" role="tabpanel">
-          <div class="quota-card keep-header-card">
-            <div class="keep-top-row">
-              <div class="keep-meta-col">
-                <span class="quota-card-title" data-i18n="keepCardTitle">🔒 คลังลับส่วนตัว (Keep)</span>
-                <small id="keep-summary-note" class="keep-summary-note tabular" data-i18n="keepSummaryEmpty">0 รายการ • 0 B</small>
-              </div>
-              <div class="keep-top-actions">
-                <button id="keep-refresh-btn" class="quota-refresh-btn" type="button" aria-label="Refresh Keep" title="Refresh">↻</button>
-                <button id="keep-upload-btn" class="btn btn-primary btn-xs keep-add-btn" type="button" data-i18n="keepAddBtn">+ เพิ่มไฟล์</button>
-              </div>
+          <div class="keep-top-bar">
+            <div class="keep-meta-col">
+              <span class="keep-title-text" data-i18n="keepCardTitle">Keep</span>
+              <small id="keep-summary-note" class="keep-summary-note tabular" data-i18n="keepSummaryEmpty">0 รายการ • 0 B</small>
             </div>
-            <input id="keep-file-input" type="file" multiple accept="image/*,video/*,.pdf,.txt,.zip" class="hidden" />
-            <div id="keep-filter-bar" class="keep-filter-pills" role="tablist" aria-label="Keep filter">
-              <button class="keep-filter-btn active" type="button" data-filter="all" data-i18n="keepFilterAll">ทั้งหมด</button>
-              <button class="keep-filter-btn" type="button" data-filter="image" data-i18n="keepFilterImages">รูปภาพ</button>
-              <button class="keep-filter-btn" type="button" data-filter="video" data-i18n="keepFilterVideos">วิดีโอ</button>
-              <button class="keep-filter-btn" type="button" data-filter="file" data-i18n="keepFilterFiles">ไฟล์</button>
+            <div class="keep-top-actions">
+              <button id="keep-refresh-btn" class="quota-refresh-btn" type="button" aria-label="Refresh Keep" title="Refresh">↻</button>
+              <button id="keep-upload-btn" class="btn btn-primary btn-xs keep-add-btn" type="button" data-i18n="keepAddBtn">+ เพิ่มไฟล์</button>
+              <button id="keep-select-btn" class="keep-select-pill" type="button" data-i18n="keepSelectBtn">เลือก</button>
             </div>
           </div>
 
-          <div id="keep-grid" class="keep-grid"></div>
-        </div>
-      </div>
+          <input id="keep-file-input" type="file" multiple accept="image/*,video/*,.pdf,.txt,.zip" class="hidden" />
 
-      <div class="profile-modal-footer">
-        <button id="chat-logout-btn" class="text-btn danger" type="button" data-i18n="btnLogout">ออกจากระบบ</button>
+          <div id="keep-filter-bar" class="keep-underline-tabs" role="tablist" aria-label="Keep filter">
+            <button class="keep-filter-btn active" type="button" data-filter="media" data-i18n="keepFilterMedia">รูป &amp; วิดีโอ</button>
+            <button class="keep-filter-btn" type="button" data-filter="file" data-i18n="keepFilterFiles">ไฟล์</button>
+            <button class="keep-filter-btn" type="button" data-filter="text" data-i18n="keepFilterTexts">ข้อความ</button>
+          </div>
+
+          <div id="keep-grid" class="keep-sections-wrap"></div>
+
+          <div id="keep-select-bar" class="keep-select-bar hidden">
+            <span id="keep-select-count" class="keep-select-count tabular">0</span>
+            <button id="keep-delete-selected-btn" class="btn btn-danger btn-sm" type="button" data-i18n="keepDeleteSelected">ลบที่เลือก</button>
+          </div>
+        </div>
+
+        <div class="profile-modal-footer">
+          <button id="chat-logout-btn" class="text-btn danger" type="button" data-i18n="btnLogout">ออกจากระบบ</button>
+        </div>
       </div>
     </div>
   </div>
 
   <div id="lightbox-modal" class="modal-overlay lightbox hidden" role="dialog" aria-modal="true">
-    <div class="lightbox-bar">
-      <button id="lightbox-keep-btn" class="btn btn-primary btn-sm" type="button" data-i18n="btnKeep">จัดเก็บ</button>
-      <a id="lightbox-download" class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" download data-i18n="btnDownload">ดาวน์โหลด</a>
-      <button id="lightbox-close" class="icon-btn minimal-icon" type="button" aria-label="Close">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    <div class="lightbox-top-bar">
+      <button id="lightbox-close" class="lightbox-icon-btn" type="button" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="lightbox-head-meta">
+        <div id="lightbox-title" class="lightbox-head-title"></div>
+        <div id="lightbox-date" class="lightbox-head-date tabular"></div>
+      </div>
+      <div id="lightbox-counter" class="lightbox-counter tabular"></div>
+    </div>
+
+    <div id="lightbox-stage" class="lightbox-stage">
+      <button id="lightbox-prev-btn" class="lightbox-nav-btn prev hidden" type="button" aria-label="Previous">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <img id="lightbox-img" class="lightbox-img" alt="Image preview" />
+      <video id="lightbox-video" class="lightbox-video hidden" controls playsinline></video>
+      <button id="lightbox-next-btn" class="lightbox-nav-btn next hidden" type="button" aria-label="Next">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
       </button>
     </div>
-    <img id="lightbox-img" class="lightbox-img" alt="Image preview" />
-    <video id="lightbox-video" class="lightbox-video hidden" controls playsinline></video>
+
+    <div class="lightbox-bottom-bar">
+      <button id="lightbox-delete-btn" class="lightbox-action-btn hidden" type="button" aria-label="Delete">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+      </button>
+      <button id="lightbox-keep-btn" class="lightbox-action-btn" type="button" aria-label="Keep">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <span id="lightbox-keep-label" data-i18n="btnKeep">จัดเก็บ</span>
+      </button>
+      <a id="lightbox-download" class="lightbox-action-btn" target="_blank" rel="noopener noreferrer" download aria-label="Download">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </a>
+    </div>
   </div>
 
   <div id="confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
@@ -764,6 +794,6 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=61"></script>
+  <script type="module" src="./app.js?v=62"></script>
 </body>
 </html>
