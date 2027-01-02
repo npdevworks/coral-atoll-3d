@@ -1,7 +1,7 @@
 // addons/app.js 
 // Realtime 2-Person Private Chat (Vanilla JS + Firebase v10 ES Modules via CDN)
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=62";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=63";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
@@ -24,6 +24,7 @@ import {
   getDocs,
   setDoc,
   updateDoc,
+  deleteDoc,
   writeBatch,
   onSnapshot,
   query,
@@ -108,7 +109,9 @@ const I18N = {
     keepSavedToast: "จัดเก็บเข้า Keep แล้ว",
     keepAlreadyToast: "อยู่ใน Keep แล้ว",
     keepDeletedToast: "ลบออกจาก Keep แล้ว",
-    keepConfirmDelete: "ลบไฟล์นี้ออกจาก Keep ถาวร?",
+    keepConfirmTitle: "ลบออกจาก Keep?",
+    keepConfirmOkBtn: "ลบ",
+    keepConfirmDelete: "ลบรายการนี้ออกจาก Keep ถาวร?",
     keepConfirmDeleteMulti: (n) => `ลบ ${n} รายการนี้ออกจาก Keep ถาวร?`,
     keepUploadingToast: "กำลังอัปโหลดเข้า Keep...",
     keepSaveFailed: "จัดเก็บไม่สำเร็จ (ตรวจสอบสิทธิ์ Rules)",
@@ -351,6 +354,8 @@ const I18N = {
     keepSavedToast: "Saved to Keep",
     keepAlreadyToast: "Already in Keep",
     keepDeletedToast: "Removed from Keep",
+    keepConfirmTitle: "Delete from Keep?",
+    keepConfirmOkBtn: "Delete",
     keepConfirmDelete: "Permanently delete this item from Keep?",
     keepConfirmDeleteMulti: (n) => `Permanently delete ${n} items from Keep?`,
     keepUploadingToast: "Uploading to Keep...",
@@ -1224,6 +1229,7 @@ const els = {
   lightboxClose: $("lightbox-close"),
 
   confirmModal: $("confirm-modal"),
+  confirmTitle: $("confirm-title"),
   confirmDesc: $("confirm-desc"),
   confirmCancelBtn: $("confirm-cancel-btn"),
   confirmOkBtn: $("confirm-ok-btn"),
@@ -2357,6 +2363,10 @@ function applyLanguage() {
   if (els.profileModal && !els.profileModal.classList.contains("hidden")) {
     syncPushToggleState();
     renderActiveDevices();
+    renderKeepGrid();
+  }
+  if (els.lightboxModal && !els.lightboxModal.classList.contains("hidden")) {
+    renderCurrentLightboxSlide();
   }
   syncSyncModeUI();
   renderQuotaCard();
@@ -2442,6 +2452,7 @@ function isEmptyEscapeTarget(target) {
     ".floating-new-btn",
     ".load-more-btn",
     ".floating-popover",
+    ".msg-ctx-backdrop",
     ".modal-overlay",
     ".composer",
     ".context-bar",
@@ -5373,42 +5384,65 @@ async function toggleReaction(msgId, emoji) {
   }
 }
 
-function askUnsend(msg) {
-  const hasMedia = Boolean(msg.mediaPath);
-  els.confirmDesc.textContent = hasMedia ? t("confirmUnsendMedia") : t("confirmUnsendText");
+function showConfirmModal(descText, onConfirm, opts = {}) {
+  if (!els.confirmModal) return;
+  const titleText = opts.title || t("keepConfirmTitle");
+  const okLabel = opts.okLabel || t("keepConfirmOkBtn");
+  if (els.confirmTitle) els.confirmTitle.textContent = titleText;
+  if (els.confirmDesc) els.confirmDesc.textContent = descText || "";
+  if (els.confirmOkBtn) {
+    els.confirmOkBtn.textContent = okLabel;
+    els.confirmOkBtn.disabled = false;
+  }
   state.confirmAction = async () => {
     setBtnLoading(els.confirmOkBtn, true);
     try {
-      if (msg.mediaPath && storage) {
-        try {
-          await deleteObject(storageRef(storage, msg.mediaPath));
-        } catch {}
-      }
-      await updateDoc(doc(db, "rooms", state.roomId, "messages", msg.id), {
-        deleted: true,
-        deletedAt: serverTimestamp(),
-        text: "",
-        mediaUrl: deleteField(),
-        mediaPath: deleteField(),
-        fileName: deleteField(),
-        fileSize: deleteField(),
-        reactions: {}
-      });
-      if (state.pinnedMessage && state.pinnedMessage.id === msg.id) {
-        try {
-          await updateDoc(doc(db, "rooms", state.roomId), { pinnedMessage: deleteField() });
-        } catch {}
-        state.pinnedMessage = null;
-        renderPinnedBar();
-      }
+      await onConfirm();
       els.confirmModal.classList.add("hidden");
-    } catch (err) {
-      showToast(err.message || t("errGeneric"), true);
     } finally {
       setBtnLoading(els.confirmOkBtn, false);
     }
   };
   els.confirmModal.classList.remove("hidden");
+}
+
+function askUnsend(msg) {
+  const hasMedia = Boolean(msg.mediaPath);
+  showConfirmModal(
+    hasMedia ? t("confirmUnsendMedia") : t("confirmUnsendText"),
+    async () => {
+      try {
+        if (msg.mediaPath && storage) {
+          try {
+            await deleteObject(storageRef(storage, msg.mediaPath));
+          } catch {}
+        }
+        await updateDoc(doc(db, "rooms", state.roomId, "messages", msg.id), {
+          deleted: true,
+          deletedAt: serverTimestamp(),
+          text: "",
+          mediaUrl: deleteField(),
+          mediaPath: deleteField(),
+          fileName: deleteField(),
+          fileSize: deleteField(),
+          reactions: {}
+        });
+        if (state.pinnedMessage && state.pinnedMessage.id === msg.id) {
+          try {
+            await updateDoc(doc(db, "rooms", state.roomId), { pinnedMessage: deleteField() });
+          } catch {}
+          state.pinnedMessage = null;
+          renderPinnedBar();
+        }
+      } catch (err) {
+        showToast(err.message || t("errGeneric"), true);
+      }
+    },
+    {
+      title: t("confirmUnsendTitle"),
+      okLabel: t("btnConfirmDelete")
+    }
+  );
 }
 
 // ==================== SEND MESSAGE / IMAGE / FILE / VOICE ====================
@@ -7284,7 +7318,10 @@ async function uploadBlobToKeep(blob, fileName, kind, mimeType) {
   if (!db || !storage || !state.user) throw new Error(t("keepSaveFailed"));
   const maxBytes = Number(CHAT_SETTINGS.maxFileBytes) || 25 * 1024 * 1024;
   if (blob.size > maxBytes) {
-    throw new Error(t("errFileTooLarge", Math.round(maxBytes / (1024 * 1024))));
+    throw new Error(t("errFileSize"));
+  }
+  if (state.keepLoadedForUid !== state.user.uid) {
+    await loadKeepItems(false);
   }
   const safeName = (fileName || "file").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80) || "file";
   const itemRef = doc(collection(db, "users", state.user.uid, "keep"));
@@ -7304,7 +7341,7 @@ async function uploadBlobToKeep(blob, fileName, kind, mimeType) {
     createdAt: serverTimestamp()
   };
   await setDoc(itemRef, payload);
-  state.keepItems.unshift({ id: itemRef.id, ...payload });
+  state.keepItems = [{ id: itemRef.id, ...payload }, ...state.keepItems.filter((it) => it.id !== itemRef.id)];
   state.keepLoadedForUid = state.user.uid;
   if (state.profileTab === "keep") renderKeepGrid();
   return itemRef.id;
@@ -7318,6 +7355,9 @@ async function handleKeepFilePick(fileList) {
   showToast(t("keepUploadingToast"));
   let savedCount = 0;
   try {
+    if (state.keepLoadedForUid !== state.user.uid) {
+      await loadKeepItems(false);
+    }
     for (const file of Array.from(fileList)) {
       const kind = classifyKeepKind(file.type, file.name);
       let blob = file;
@@ -7342,6 +7382,9 @@ async function saveChatTextToKeep(msg) {
   if (!db || !state.user || !msg || !msg.text) return;
   const textVal = String(msg.text).trim();
   if (!textVal) return;
+  if (state.keepLoadedForUid !== state.user.uid) {
+    await loadKeepItems(false);
+  }
   const already = state.keepItems.some((it) => it.kind === "text" && ((msg.id && it.sourceMsgId === msg.id) || it.text === textVal));
   if (already) {
     showToast(t("keepAlreadyToast"));
@@ -7359,7 +7402,7 @@ async function saveChatTextToKeep(msg) {
       createdAt: serverTimestamp()
     };
     await setDoc(itemRef, payload);
-    state.keepItems.unshift({ id: itemRef.id, ...payload });
+    state.keepItems = [{ id: itemRef.id, ...payload }, ...state.keepItems.filter((it) => it.id !== itemRef.id)];
     state.keepLoadedForUid = state.user.uid;
     if (state.profileTab === "keep") renderKeepGrid();
     showToast(t("keepSavedToast"));
@@ -7370,6 +7413,9 @@ async function saveChatTextToKeep(msg) {
 
 async function saveChatMediaToKeep(media) {
   if (!db || !state.user || !media || !isSafeUrl(media.url)) return;
+  if (state.keepLoadedForUid !== state.user.uid) {
+    await loadKeepItems(false);
+  }
   const already = state.keepItems.some((it) => it.sourceUrl === media.url || it.mediaUrl === media.url);
   if (already) {
     showToast(t("keepAlreadyToast"));
@@ -7407,7 +7453,7 @@ async function saveChatMediaToKeep(media) {
         createdAt: serverTimestamp()
       };
       await setDoc(itemRef, payload);
-      state.keepItems.unshift({ id: itemRef.id, ...payload });
+      state.keepItems = [{ id: itemRef.id, ...payload }, ...state.keepItems.filter((it) => it.id !== itemRef.id)];
       state.keepLoadedForUid = state.user.uid;
       if (state.profileTab === "keep") renderKeepGrid();
     }

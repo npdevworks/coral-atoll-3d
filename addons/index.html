@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
-  <link rel="modulepreload" href="./config.js?v=62" />
-  <link rel="modulepreload" href="./app.js?v=62" />
-  <link rel="stylesheet" href="./style.css?v=62" />
+  <link rel="modulepreload" href="./config.js?v=63" />
+  <link rel="modulepreload" href="./app.js?v=63" />
+  <link rel="stylesheet" href="./style.css?v=63" />
   <style>
     html.session-fast-open #view-auth { display: none !important; }
     html.session-fast-open #view-chat.hidden { display: flex !important; }
@@ -718,7 +718,7 @@
 
   <div id="confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-card modal-sm">
-      <h3 data-i18n="confirmUnsendTitle">ยกเลิกข้อความนี้?</h3>
+      <h3 id="confirm-title" data-i18n="confirmUnsendTitle">ยกเลิกข้อความนี้?</h3>
       <p id="confirm-desc" class="card-desc"></p>
       <div class="confirm-actions">
         <button id="confirm-cancel-btn" class="btn btn-ghost" type="button" data-i18n="btnCancel">ยกเลิก</button>
@@ -794,6 +794,6 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=62"></script>
+  <script type="module" src="./app.js?v=63"></script>
 </body>
 </html>

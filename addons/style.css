@@ -957,6 +957,9 @@ body.kb-open:not(.camo-mode) .composer {
   padding: max(16px, env(safe-area-inset-top)) 16px calc(16px + var(--kb-height, 0px));
   z-index: 50;
 }
+#confirm-modal {
+  z-index: 70;
+}
 body.kb-open .modal-overlay {
   align-items: flex-start;
   padding-top: max(16px, calc(env(safe-area-inset-top) + 12px));
