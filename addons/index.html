@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
-  <link rel="modulepreload" href="./config.js?v=60" />
-  <link rel="modulepreload" href="./app.js?v=60" />
-  <link rel="stylesheet" href="./style.css?v=60" />
+  <link rel="modulepreload" href="./config.js?v=61" />
+  <link rel="modulepreload" href="./app.js?v=61" />
+  <link rel="stylesheet" href="./style.css?v=61" />
   <style>
     html.session-fast-open #view-auth { display: none !important; }
     html.session-fast-open #view-chat.hidden { display: flex !important; }
@@ -388,8 +388,9 @@
         </div>
 
         <div class="profile-seg-tabs" role="tablist" aria-label="Profile sections">
-          <button id="profile-tab-btn-general" class="profile-seg-tab active" type="button" role="tab" aria-selected="true" data-i18n="tabProfileGeneral">โปรไฟล์และการตั้งค่า</button>
-          <button id="profile-tab-btn-usage" class="profile-seg-tab" type="button" role="tab" aria-selected="false" data-i18n="tabProfileUsage">การใช้งานและโควตา</button>
+          <button id="profile-tab-btn-general" class="profile-seg-tab active" type="button" role="tab" aria-selected="true" data-i18n="tabProfileGeneral">โปรไฟล์</button>
+          <button id="profile-tab-btn-usage" class="profile-seg-tab" type="button" role="tab" aria-selected="false" data-i18n="tabProfileUsage">โควตา</button>
+          <button id="profile-tab-btn-keep" class="profile-seg-tab" type="button" role="tab" aria-selected="false" data-i18n="tabProfileKeep">Keep</button>
         </div>
       </div>
 
@@ -640,6 +641,31 @@
             <div id="storage-status-note" class="quota-status-note"></div>
           </div>
         </div>
+
+        <!-- TAB 3: Keep (Private Vault) -->
+        <div id="profile-panel-keep" class="profile-tab-panel hidden" role="tabpanel">
+          <div class="quota-card keep-header-card">
+            <div class="keep-top-row">
+              <div class="keep-meta-col">
+                <span class="quota-card-title" data-i18n="keepCardTitle">🔒 คลังลับส่วนตัว (Keep)</span>
+                <small id="keep-summary-note" class="keep-summary-note tabular" data-i18n="keepSummaryEmpty">0 รายการ • 0 B</small>
+              </div>
+              <div class="keep-top-actions">
+                <button id="keep-refresh-btn" class="quota-refresh-btn" type="button" aria-label="Refresh Keep" title="Refresh">↻</button>
+                <button id="keep-upload-btn" class="btn btn-primary btn-xs keep-add-btn" type="button" data-i18n="keepAddBtn">+ เพิ่มไฟล์</button>
+              </div>
+            </div>
+            <input id="keep-file-input" type="file" multiple accept="image/*,video/*,.pdf,.txt,.zip" class="hidden" />
+            <div id="keep-filter-bar" class="keep-filter-pills" role="tablist" aria-label="Keep filter">
+              <button class="keep-filter-btn active" type="button" data-filter="all" data-i18n="keepFilterAll">ทั้งหมด</button>
+              <button class="keep-filter-btn" type="button" data-filter="image" data-i18n="keepFilterImages">รูปภาพ</button>
+              <button class="keep-filter-btn" type="button" data-filter="video" data-i18n="keepFilterVideos">วิดีโอ</button>
+              <button class="keep-filter-btn" type="button" data-filter="file" data-i18n="keepFilterFiles">ไฟล์</button>
+            </div>
+          </div>
+
+          <div id="keep-grid" class="keep-grid"></div>
+        </div>
       </div>
 
       <div class="profile-modal-footer">
@@ -650,12 +676,14 @@
 
   <div id="lightbox-modal" class="modal-overlay lightbox hidden" role="dialog" aria-modal="true">
     <div class="lightbox-bar">
+      <button id="lightbox-keep-btn" class="btn btn-primary btn-sm" type="button" data-i18n="btnKeep">จัดเก็บ</button>
       <a id="lightbox-download" class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" download data-i18n="btnDownload">ดาวน์โหลด</a>
       <button id="lightbox-close" class="icon-btn minimal-icon" type="button" aria-label="Close">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <img id="lightbox-img" class="lightbox-img" alt="Image preview" />
+    <video id="lightbox-video" class="lightbox-video hidden" controls playsinline></video>
   </div>
 
   <div id="confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
@@ -736,6 +764,6 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=60"></script>
+  <script type="module" src="./app.js?v=61"></script>
 </body>
 </html>

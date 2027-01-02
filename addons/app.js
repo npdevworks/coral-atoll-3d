@@ -1,7 +1,7 @@
 // addons/app.js 
 // Realtime 2-Person Private Chat (Vanilla JS + Firebase v10 ES Modules via CDN)
 
-import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=60";
+import { FIREBASE_CONFIG, CHAT_SETTINGS, PUSH_CONFIG, isFirebaseConfigured } from "./config.js?v=61";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
@@ -89,8 +89,25 @@ const I18N = {
     editingMessage: "กำลังแก้ไขข้อความ",
     phMessage: "Aa",
     profileTitle: "โปรไฟล์ของฉัน",
-    tabProfileGeneral: "โปรไฟล์และการตั้งค่า",
-    tabProfileUsage: "การใช้งานและโควตา",
+    tabProfileGeneral: "โปรไฟล์",
+    tabProfileUsage: "โควตา",
+    tabProfileKeep: "Keep",
+    btnKeep: "จัดเก็บ",
+    keepCardTitle: "🔒 คลังลับส่วนตัว (Keep)",
+    keepSummaryEmpty: "0 รายการ • 0 B",
+    keepSummary: (n, sz) => `${n} รายการ • ${sz}`,
+    keepAddBtn: "+ เพิ่มไฟล์",
+    keepFilterAll: "ทั้งหมด",
+    keepFilterImages: "รูปภาพ",
+    keepFilterVideos: "วิดีโอ",
+    keepFilterFiles: "ไฟล์",
+    keepEmpty: "ยังไม่มีไฟล์ใน Keep\nกด + เพิ่มไฟล์ หรือกด 'จัดเก็บ' จากรูป/วิดีโอในแชต",
+    keepSavedToast: "จัดเก็บเข้า Keep แล้ว",
+    keepAlreadyToast: "อยู่ใน Keep แล้ว",
+    keepDeletedToast: "ลบออกจาก Keep แล้ว",
+    keepConfirmDelete: "ลบไฟล์นี้ออกจาก Keep ถาวร?",
+    keepUploadingToast: "กำลังอัปโหลดเข้า Keep...",
+    keepSaveFailed: "จัดเก็บไม่สำเร็จ (ตรวจสอบสิทธิ์ Rules)",
     labelNickname: "ชื่อเล่น",
     prefAutoSaveTitle: "⚙️ ตั้งค่าทั่วไป (บันทึกอัตโนมัติ)",
     prefGeneralStealthTitle: "⚙️ ทั่วไปและการพรางตัว",
@@ -311,8 +328,25 @@ const I18N = {
     editingMessage: "Editing message",
     phMessage: "Aa",
     profileTitle: "My Profile",
-    tabProfileGeneral: "Profile & Settings",
-    tabProfileUsage: "Usage & Quota",
+    tabProfileGeneral: "Profile",
+    tabProfileUsage: "Usage",
+    tabProfileKeep: "Keep",
+    btnKeep: "Keep",
+    keepCardTitle: "🔒 Private Keep",
+    keepSummaryEmpty: "0 items • 0 B",
+    keepSummary: (n, sz) => `${n} ${n === 1 ? "item" : "items"} • ${sz}`,
+    keepAddBtn: "+ Add",
+    keepFilterAll: "All",
+    keepFilterImages: "Photos",
+    keepFilterVideos: "Videos",
+    keepFilterFiles: "Files",
+    keepEmpty: "No items in Keep yet.\nTap + Add or 'Keep' on any chat photo/video.",
+    keepSavedToast: "Saved to Keep",
+    keepAlreadyToast: "Already in Keep",
+    keepDeletedToast: "Removed from Keep",
+    keepConfirmDelete: "Permanently delete this item from Keep?",
+    keepUploadingToast: "Uploading to Keep...",
+    keepSaveFailed: "Failed to save to Keep (check Rules)",
     labelNickname: "Nickname",
     prefAutoSaveTitle: "⚙️ General Settings (Auto-saved)",
     prefGeneralStealthTitle: "⚙️ General & Stealth",
@@ -912,6 +946,12 @@ const state = {
   activeDevices: [],
   devicesLastFetchedAtMs: 0,
   devicesFetchInFlight: false,
+  keepItems: [],
+  keepFilter: "all",
+  keepLoadedForUid: null,
+  keepFetchInFlight: false,
+  keepUploadInFlight: false,
+  lightboxItem: null,
   memberProfileSyncedSig: "",
   camoMode: safeLocalGet("ca_shader_view", "0") === "1",
   mySilentAlert: safeLocalGet("ca_mute_alerts", "0") === "1",
@@ -1132,8 +1172,16 @@ const els = {
   storageStatusNote: $("storage-status-note"),
   profileTabBtnGeneral: $("profile-tab-btn-general"),
   profileTabBtnUsage: $("profile-tab-btn-usage"),
+  profileTabBtnKeep: $("profile-tab-btn-keep"),
   profilePanelGeneral: $("profile-panel-general"),
   profilePanelUsage: $("profile-panel-usage"),
+  profilePanelKeep: $("profile-panel-keep"),
+  keepSummaryNote: $("keep-summary-note"),
+  keepRefreshBtn: $("keep-refresh-btn"),
+  keepUploadBtn: $("keep-upload-btn"),
+  keepFileInput: $("keep-file-input"),
+  keepFilterBar: $("keep-filter-bar"),
+  keepGrid: $("keep-grid"),
   syncModeAutoPill: $("sync-mode-auto-pill"),
   syncModeEcoBtn: $("sync-mode-eco"),
   syncModeBalancedBtn: $("sync-mode-balanced"),
@@ -1147,6 +1195,8 @@ const els = {
 
   lightboxModal: $("lightbox-modal"),
   lightboxImg: $("lightbox-img"),
+  lightboxVideo: $("lightbox-video"),
+  lightboxKeepBtn: $("lightbox-keep-btn"),
   lightboxDownload: $("lightbox-download"),
   lightboxClose: $("lightbox-close"),
 
@@ -2322,7 +2372,7 @@ function closeAllModals() {
   closeMessageContextMenu();
   els.profileModal.classList.add("hidden");
   if (els.searchModal) els.searchModal.classList.add("hidden");
-  els.lightboxModal.classList.add("hidden");
+  closeLightbox();
   els.confirmModal.classList.add("hidden");
   closeSleepGuardModal();
   if (els.camoUnlockModal) els.camoUnlockModal.classList.add("hidden");
@@ -2700,6 +2750,9 @@ async function signInViaWorkerCode(secretCode) {
     state.memberProfileSyncedSig = "";
     state.activeDevices = [];
     state.devicesLastFetchedAtMs = 0;
+    state.keepItems = [];
+    state.keepLoadedForUid = null;
+    state.keepFilter = "all";
   }
   if (data.roomCode) {
     setCachedJoinedRoom(data.uid, normalizeRoomCode(data.roomCode));
@@ -2783,6 +2836,9 @@ async function handleLogout() {
   state.memberProfileSyncedSig = "";
   state.activeDevices = [];
   state.devicesLastFetchedAtMs = 0;
+  state.keepItems = [];
+  state.keepLoadedForUid = null;
+  state.keepFilter = "all";
 
   try {
     await Promise.race([
@@ -4049,7 +4105,12 @@ function buildCamoCodeLine(msg, isMe) {
     phBtn.textContent = "[ph]";
     phBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      openLightbox(msg.mediaUrl, msg.fileName || "image.jpg");
+      openLightbox(msg.mediaUrl, msg.fileName || "image.jpg", {
+        kind: "image",
+        mediaPath: msg.mediaPath || "",
+        fileSize: msg.fileSize || 0,
+        mimeType: msg.mimeType || "image/jpeg"
+      });
     });
 
     if (isMe) {
@@ -4423,7 +4484,12 @@ function buildMessageRow(msg, serverDate) {
       const imgBtn = document.createElement("button");
       imgBtn.type = "button";
       imgBtn.className = "msg-image-btn";
-      imgBtn.addEventListener("click", () => openLightbox(msg.mediaUrl, msg.fileName || "image.jpg"));
+      imgBtn.addEventListener("click", () => openLightbox(msg.mediaUrl, msg.fileName || "image.jpg", {
+        kind: "image",
+        mediaPath: msg.mediaPath || "",
+        fileSize: msg.fileSize || 0,
+        mimeType: msg.mimeType || "image/jpeg"
+      }));
 
       const img = document.createElement("img");
       img.className = "msg-image";
@@ -4708,6 +4774,19 @@ function openMessageContextMenu(msg, anchorEl, isMe) {
   addAct("📌", isPinned ? t("actUnpin") : t("actPin"), () => {
     togglePinMessage(msg);
   });
+
+  if (msg.mediaUrl && (msg.type === "image" || msg.type === "video" || msg.type === "file" || msg.type === "audio")) {
+    addAct("🔒", t("btnKeep"), () => {
+      saveChatMediaToKeep({
+        url: msg.mediaUrl,
+        fileName: msg.fileName || (msg.type === "video" ? "video.mp4" : msg.type === "audio" ? "voice.webm" : msg.type === "image" ? "photo.jpg" : "file"),
+        kind: msg.type === "image" ? "image" : msg.type === "video" ? "video" : "file",
+        mediaPath: msg.mediaPath || "",
+        fileSize: Number(msg.fileSize) || 0,
+        mimeType: msg.mimeType || ""
+      });
+    });
+  }
 
   if (isMe && msg.type === "text") {
     addAct("✎", t("actEdit") || (state.lang === "th" ? "แก้ไขข้อความ" : "Edit"), () => {
@@ -5147,7 +5226,12 @@ function renderMediaGallery() {
       btn.appendChild(img);
       btn.addEventListener("click", () => {
         els.searchModal.classList.add("hidden");
-        openLightbox(imgMsg.mediaUrl, imgMsg.fileName || "image.jpg");
+        openLightbox(imgMsg.mediaUrl, imgMsg.fileName || "image.jpg", {
+          kind: "image",
+          mediaPath: imgMsg.mediaPath || "",
+          fileSize: imgMsg.fileSize || 0,
+          mimeType: imgMsg.mimeType || "image/jpeg"
+        });
       });
       grid.appendChild(btn);
     }
@@ -6554,28 +6638,38 @@ async function removeActiveDevice(deviceId, btnEl) {
 }
 
 function switchProfileTab(tabName = "general") {
-  const next = tabName === "usage" ? "usage" : "general";
+  const next = tabName === "usage" ? "usage" : (tabName === "keep" ? "keep" : "general");
   state.profileTab = next;
   const isGeneral = next === "general";
+  const isUsage = next === "usage";
+  const isKeep = next === "keep";
   if (els.profileTabBtnGeneral) {
     els.profileTabBtnGeneral.classList.toggle("active", isGeneral);
     els.profileTabBtnGeneral.setAttribute("aria-selected", isGeneral ? "true" : "false");
   }
   if (els.profileTabBtnUsage) {
-    els.profileTabBtnUsage.classList.toggle("active", !isGeneral);
-    els.profileTabBtnUsage.setAttribute("aria-selected", !isGeneral ? "true" : "false");
+    els.profileTabBtnUsage.classList.toggle("active", isUsage);
+    els.profileTabBtnUsage.setAttribute("aria-selected", isUsage ? "true" : "false");
+  }
+  if (els.profileTabBtnKeep) {
+    els.profileTabBtnKeep.classList.toggle("active", isKeep);
+    els.profileTabBtnKeep.setAttribute("aria-selected", isKeep ? "true" : "false");
   }
   if (els.profilePanelGeneral) els.profilePanelGeneral.classList.toggle("hidden", !isGeneral);
-  if (els.profilePanelUsage) els.profilePanelUsage.classList.toggle("hidden", isGeneral);
+  if (els.profilePanelUsage) els.profilePanelUsage.classList.toggle("hidden", !isUsage);
+  if (els.profilePanelKeep) els.profilePanelKeep.classList.toggle("hidden", !isKeep);
   const body = els.profileModal && els.profileModal.querySelector(".profile-modal-body");
   if (body) body.scrollTop = 0;
 
-  if (!isGeneral) {
+  if (isUsage) {
     syncSyncModeUI();
     renderQuotaCard();
     refreshFirebaseQuota(false);
     renderActiveDevices();
     loadActiveDevices(false);
+  } else if (isKeep) {
+    renderKeepGrid();
+    loadKeepItems(false);
   }
 }
 
@@ -6689,12 +6783,308 @@ async function handleSaveProfile(e) {
 
 
 // ==================== LIGHTBOX ====================
-function openLightbox(url, fileName) {
+function closeLightbox() {
+  if (els.lightboxModal) els.lightboxModal.classList.add("hidden");
+  if (els.lightboxVideo) {
+    try { els.lightboxVideo.pause(); } catch {}
+    els.lightboxVideo.removeAttribute("src");
+    els.lightboxVideo.load();
+    els.lightboxVideo.classList.add("hidden");
+  }
+  if (els.lightboxImg) {
+    els.lightboxImg.removeAttribute("src");
+    els.lightboxImg.classList.remove("hidden");
+  }
+  state.lightboxItem = null;
+}
+
+function openLightbox(url, fileName, opts = {}) {
   if (!isSafeUrl(url)) return;
-  els.lightboxImg.src = url;
+  const kind = opts.kind === "video" ? "video" : "image";
+  const fromKeep = Boolean(opts.fromKeep);
+  state.lightboxItem = {
+    url,
+    fileName: fileName || (kind === "video" ? "video.mp4" : "photo.jpg"),
+    kind,
+    mediaPath: opts.mediaPath || "",
+    fileSize: Number(opts.fileSize) || 0,
+    mimeType: opts.mimeType || (kind === "video" ? "video/mp4" : "image/jpeg"),
+    fromKeep
+  };
+  if (kind === "video" && els.lightboxVideo) {
+    if (els.lightboxImg) els.lightboxImg.classList.add("hidden");
+    els.lightboxVideo.src = url;
+    els.lightboxVideo.classList.remove("hidden");
+  } else if (els.lightboxImg) {
+    if (els.lightboxVideo) els.lightboxVideo.classList.add("hidden");
+    els.lightboxImg.src = url;
+    els.lightboxImg.classList.remove("hidden");
+  }
+  if (els.lightboxKeepBtn) {
+    els.lightboxKeepBtn.classList.toggle("hidden", fromKeep);
+    els.lightboxKeepBtn.disabled = false;
+  }
   els.lightboxDownload.href = url;
-  els.lightboxDownload.setAttribute("download", fileName || "photo.jpg");
+  els.lightboxDownload.setAttribute("download", state.lightboxItem.fileName);
   els.lightboxModal.classList.remove("hidden");
+}
+
+// ==================== KEEP (PRIVATE VAULT) ====================
+function classifyKeepKind(mimeType = "", fileName = "") {
+  const mime = String(mimeType).toLowerCase();
+  const name = String(fileName).toLowerCase();
+  if (mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|heic)$/i.test(name)) return "image";
+  if (mime.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/i.test(name)) return "video";
+  return "file";
+}
+
+function renderKeepGrid() {
+  if (!els.keepGrid) return;
+  const allItems = Array.isArray(state.keepItems) ? state.keepItems : [];
+  const totalBytes = allItems.reduce((sum, it) => sum + (Number(it.fileSize) || 0), 0);
+  if (els.keepSummaryNote) {
+    els.keepSummaryNote.textContent = allItems.length > 0
+      ? t("keepSummary", allItems.length, formatBytes(totalBytes))
+      : t("keepSummaryEmpty");
+  }
+  if (els.keepFilterBar) {
+    els.keepFilterBar.querySelectorAll(".keep-filter-btn").forEach((btn) => {
+      const f = btn.dataset.filter || "all";
+      btn.classList.toggle("active", f === state.keepFilter);
+    });
+  }
+
+  const filtered = state.keepFilter === "all"
+    ? allItems
+    : allItems.filter((it) => it.kind === state.keepFilter);
+
+  els.keepGrid.replaceChildren();
+  if (filtered.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "keep-empty";
+    empty.style.whiteSpace = "pre-line";
+    empty.textContent = t("keepEmpty");
+    els.keepGrid.appendChild(empty);
+    return;
+  }
+
+  for (const item of filtered) {
+    const tile = document.createElement("div");
+    tile.className = "keep-tile" + (item.kind === "video" ? " keep-video-tile" : (item.kind === "file" ? " keep-file-tile" : ""));
+
+    if (item.kind === "image" && isSafeUrl(item.mediaUrl)) {
+      const img = document.createElement("img");
+      img.className = "keep-thumb";
+      img.src = item.mediaUrl;
+      img.alt = item.fileName || "Keep photo";
+      img.loading = "lazy";
+      tile.appendChild(img);
+      tile.addEventListener("click", () => {
+        openLightbox(item.mediaUrl, item.fileName || "photo.jpg", { kind: "image", fromKeep: true });
+      });
+    } else if (item.kind === "video" && isSafeUrl(item.mediaUrl)) {
+      const vid = document.createElement("video");
+      vid.className = "keep-thumb";
+      vid.src = item.mediaUrl;
+      vid.muted = true;
+      vid.playsInline = true;
+      vid.preload = "metadata";
+      const badge = document.createElement("span");
+      badge.className = "keep-video-badge";
+      badge.textContent = "▶ Video";
+      tile.append(vid, badge);
+      tile.addEventListener("click", () => {
+        openLightbox(item.mediaUrl, item.fileName || "video.mp4", { kind: "video", fromKeep: true });
+      });
+    } else {
+      const icon = document.createElement("span");
+      icon.className = "keep-file-icon";
+      icon.textContent = "📄";
+      const nm = document.createElement("span");
+      nm.className = "keep-file-name";
+      nm.textContent = item.fileName || "file";
+      const sz = document.createElement("span");
+      sz.className = "keep-file-size tabular";
+      sz.textContent = formatBytes(Number(item.fileSize) || 0);
+      tile.append(icon, nm, sz);
+      if (isSafeUrl(item.mediaUrl)) {
+        tile.addEventListener("click", () => {
+          window.open(item.mediaUrl, "_blank", "noopener,noreferrer");
+        });
+      }
+    }
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "keep-del-btn";
+    delBtn.setAttribute("aria-label", "Delete");
+    delBtn.textContent = "✕";
+    delBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      deleteKeepItem(item);
+    });
+    tile.appendChild(delBtn);
+
+    els.keepGrid.appendChild(tile);
+  }
+}
+
+async function loadKeepItems(force = false) {
+  if (!db || !state.user || state.keepFetchInFlight) return;
+  if (!force && state.keepLoadedForUid === state.user.uid) {
+    renderKeepGrid();
+    return;
+  }
+  state.keepFetchInFlight = true;
+  if (els.keepRefreshBtn) els.keepRefreshBtn.disabled = true;
+  try {
+    const q = query(
+      collection(db, "users", state.user.uid, "keep"),
+      orderBy("createdAtMs", "desc"),
+      limit(120)
+    );
+    const snap = await withTimeout(getDocs(q), 6000);
+    const items = [];
+    snap.forEach((docSnap) => {
+      const d = docSnap.data() || {};
+      items.push({ id: docSnap.id, ...d });
+    });
+    state.keepItems = items;
+    state.keepLoadedForUid = state.user.uid;
+    renderKeepGrid();
+  } catch (err) {
+    console.warn("Load Keep items error:", err);
+    renderKeepGrid();
+  } finally {
+    state.keepFetchInFlight = false;
+    if (els.keepRefreshBtn) els.keepRefreshBtn.disabled = false;
+  }
+}
+
+async function uploadBlobToKeep(blob, fileName, kind, mimeType) {
+  if (!db || !storage || !state.user) throw new Error(t("keepSaveFailed"));
+  const maxBytes = Number(CHAT_SETTINGS.maxFileBytes) || 25 * 1024 * 1024;
+  if (blob.size > maxBytes) {
+    throw new Error(t("errFileTooLarge", Math.round(maxBytes / (1024 * 1024))));
+  }
+  const safeName = (fileName || "file").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80) || "file";
+  const itemRef = doc(collection(db, "users", state.user.uid, "keep"));
+  const storagePath = `keep/${state.user.uid}/${itemRef.id}_${safeName}`;
+  const sRef = storageRef(storage, storagePath);
+  await uploadBytes(sRef, blob, { contentType: mimeType || blob.type || "application/octet-stream" });
+  const mediaUrl = await getDownloadURL(sRef);
+  const nowMs = Date.now();
+  const payload = {
+    kind,
+    fileName: fileName || safeName,
+    fileSize: Number(blob.size) || 0,
+    mimeType: mimeType || blob.type || "application/octet-stream",
+    mediaUrl,
+    storagePath,
+    createdAtMs: nowMs,
+    createdAt: serverTimestamp()
+  };
+  await setDoc(itemRef, payload);
+  state.keepItems.unshift({ id: itemRef.id, ...payload });
+  state.keepLoadedForUid = state.user.uid;
+  if (state.profileTab === "keep") renderKeepGrid();
+  return itemRef.id;
+}
+
+async function handleKeepFilePick(fileList) {
+  if (!fileList || fileList.length === 0 || state.keepUploadInFlight) return;
+  if (!db || !storage || !state.user) return;
+  state.keepUploadInFlight = true;
+  if (els.keepUploadBtn) els.keepUploadBtn.disabled = true;
+  showToast(t("keepUploadingToast"));
+  let savedCount = 0;
+  try {
+    for (const file of Array.from(fileList)) {
+      const kind = classifyKeepKind(file.type, file.name);
+      let blob = file;
+      let mime = file.type || "application/octet-stream";
+      if (kind === "image") {
+        blob = await compressImageFile(file, CHAT_SETTINGS.maxImageDimension || 1920, CHAT_SETTINGS.maxImageBytes || 1500 * 1024);
+        mime = "image/jpeg";
+      }
+      await uploadBlobToKeep(blob, file.name, kind, mime);
+      savedCount += 1;
+    }
+    if (savedCount > 0) showToast(t("keepSavedToast"));
+  } catch (err) {
+    showToast(err && err.message ? err.message : t("keepSaveFailed"), true);
+  } finally {
+    state.keepUploadInFlight = false;
+    if (els.keepUploadBtn) els.keepUploadBtn.disabled = false;
+  }
+}
+
+async function saveChatMediaToKeep(media) {
+  if (!db || !state.user || !media || !isSafeUrl(media.url)) return;
+  const already = state.keepItems.some((it) => it.sourceUrl === media.url || it.mediaUrl === media.url);
+  if (already) {
+    showToast(t("keepAlreadyToast"));
+    return;
+  }
+  try {
+    const kind = media.kind || classifyKeepKind(media.mimeType, media.fileName);
+    let copied = false;
+    try {
+      if (storage) {
+        const res = await fetch(media.url);
+        if (res && res.ok) {
+          const blob = await res.blob();
+          const id = await uploadBlobToKeep(blob, media.fileName || "media", kind, media.mimeType || blob.type);
+          const idx = state.keepItems.findIndex((it) => it.id === id);
+          if (idx >= 0) state.keepItems[idx].sourceUrl = media.url;
+          await setDoc(doc(db, "users", state.user.uid, "keep", id), { sourceUrl: media.url }, { merge: true });
+          copied = true;
+        }
+      }
+    } catch {}
+
+    if (!copied) {
+      const itemRef = doc(collection(db, "users", state.user.uid, "keep"));
+      const nowMs = Date.now();
+      const payload = {
+        kind,
+        fileName: media.fileName || "media",
+        fileSize: Number(media.fileSize) || 0,
+        mimeType: media.mimeType || "application/octet-stream",
+        mediaUrl: media.url,
+        sourceUrl: media.url,
+        storagePath: "",
+        createdAtMs: nowMs,
+        createdAt: serverTimestamp()
+      };
+      await setDoc(itemRef, payload);
+      state.keepItems.unshift({ id: itemRef.id, ...payload });
+      state.keepLoadedForUid = state.user.uid;
+      if (state.profileTab === "keep") renderKeepGrid();
+    }
+    showToast(t("keepSavedToast"));
+  } catch (err) {
+    showToast(err && err.message ? err.message : t("keepSaveFailed"), true);
+  }
+}
+
+function deleteKeepItem(item) {
+  if (!db || !state.user || !item || !item.id) return;
+  showConfirmModal(t("keepConfirmDelete"), async () => {
+    try {
+      await deleteDoc(doc(db, "users", state.user.uid, "keep", item.id));
+      if (storage && item.storagePath) {
+        try {
+          await deleteObject(storageRef(storage, item.storagePath));
+        } catch {}
+      }
+      state.keepItems = state.keepItems.filter((it) => it.id !== item.id);
+      renderKeepGrid();
+      showToast(t("keepDeletedToast"));
+    } catch (err) {
+      showToast(err && err.message ? err.message : t("errGeneric"), true);
+    }
+  });
 }
 
 // ==================== INPUT AUTO-GROW ====================
@@ -7084,6 +7474,32 @@ function initEvents() {
   if (els.profileTabBtnUsage) {
     els.profileTabBtnUsage.addEventListener("click", () => switchProfileTab("usage"));
   }
+  if (els.profileTabBtnKeep) {
+    els.profileTabBtnKeep.addEventListener("click", () => switchProfileTab("keep"));
+  }
+  if (els.keepRefreshBtn) {
+    els.keepRefreshBtn.addEventListener("click", () => loadKeepItems(true));
+  }
+  if (els.keepUploadBtn && els.keepFileInput) {
+    els.keepUploadBtn.addEventListener("click", () => {
+      markPickingMedia(true);
+      els.keepFileInput.click();
+    });
+    els.keepFileInput.addEventListener("change", (e) => {
+      markPickingMedia(false);
+      const files = e.target.files;
+      if (files && files.length > 0) handleKeepFilePick(files);
+      e.target.value = "";
+    });
+  }
+  if (els.keepFilterBar) {
+    els.keepFilterBar.addEventListener("click", (e) => {
+      const btn = e.target && e.target.closest(".keep-filter-btn");
+      if (!btn) return;
+      state.keepFilter = btn.dataset.filter || "all";
+      renderKeepGrid();
+    });
+  }
   if (els.devicesRefreshBtn) {
     els.devicesRefreshBtn.addEventListener("click", () => loadActiveDevices(true));
   }
@@ -7261,9 +7677,21 @@ function initEvents() {
   }
 
   // Lightbox & Confirm modal
-  els.lightboxClose.addEventListener("click", () => els.lightboxModal.classList.add("hidden"));
+  if (els.lightboxKeepBtn) {
+    els.lightboxKeepBtn.addEventListener("click", async () => {
+      const cur = state.lightboxItem;
+      if (!cur || cur.fromKeep) return;
+      els.lightboxKeepBtn.disabled = true;
+      try {
+        await saveChatMediaToKeep(cur);
+      } finally {
+        if (els.lightboxKeepBtn) els.lightboxKeepBtn.disabled = false;
+      }
+    });
+  }
+  els.lightboxClose.addEventListener("click", closeLightbox);
   els.lightboxModal.addEventListener("click", (e) => {
-    if (e.target === els.lightboxModal) els.lightboxModal.classList.add("hidden");
+    if (e.target === els.lightboxModal) closeLightbox();
   });
   els.confirmCancelBtn.addEventListener("click", () => els.confirmModal.classList.add("hidden"));
   els.confirmOkBtn.addEventListener("click", () => {
